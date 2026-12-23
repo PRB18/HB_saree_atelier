@@ -1,0 +1,11 @@
+node_modules/
+dist/
+qa-output/
+.vercel/
+.env*
+*.blend[0-9]*
+*.log
+*.zip
+__pycache__/
+.DS_Store
+
