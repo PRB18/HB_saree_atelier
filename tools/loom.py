@@ -108,21 +108,23 @@ for sign,label in [(-1,'R'),(1,'L')]:
 def lower(a,v,panel=False):
  y=1.051-.992*v
  hem=smooth(.23,1,v)
- baseX,baseZ=val(v,[(0,.136,.103),(.09,.163,.128),(.19,.195,.147),(.28,.195,.146),(.45,.192,.153),(.72,.215,.177),(1,.281,.224)])
+ baseX,baseZ=val(v,[(0,.136,.103),(.09,.163,.128),(.19,.195,.147),(.28,.195,.146),(.45,.189,.148),(.72,.196,.151),(1,.254,.198)])
  t=a
- fold=(.012*sin(13*t+1.65*v)+.009*sin(21*t-.7*v)+.005*cos(31*t+2*v)+.002*sin(39*t))*(.18+.96*hem)
+ fold=(.010*sin(12*t+1.65*v)+.005*sin(21*t-.7*v)+.004*cos(30*t+2*v)+.002*sin(39*t))*(.14+.7*hem)
  if panel:
   fan=(a-.5)
-  t=-.12+fan*(.65+.5*v)
-  wave=2*pi*(a*7+.055*sin(v*6)+.2)
-  fold=(.014+.023*v)*(.6+.4*sin(wave)+.14*sin(2*wave+.4))+.003+.009*hem
-  fold+=.004*sin(t*13)
-  y-=.018*(1-v)**8
+  t=-.125+fan*(.61+.56*v)+.05*sin(4*v)*v
+  wave=2*pi*(a*7+.035*sin(v*6)+.2)
+  fold=.015+.018*v
+  y-=.012*(1-v)**8
+  # The WebGL drape adjusts this fan to the available yardage.
+  fold+=(.008+.013*v)*(sin(wave)+.19*sin(2*wave+.4))
+  t+=.016*cos(wave)
  x=(baseX+fold)*sin(t)
  z=(baseZ+fold)*cos(t)
  return x,y+(.009*sin(9*t+1)+.003*sin(20*t))*v**4+.005*cos(t*3)*(1-v)**4,z
-grid('Wrap',192,80,lambda u,v:lower((u-.5)*2*pi,v),lambda u,v:(.46+u*1.54,v),reverse=True)
-grid('Pleats',112,54,lambda u,v:lower(u,v,True),lambda u,v:(.4+u*.395,v),reverse=True)
+grid('Wrap',240,90,lambda u,v:lower((u-.5)*2*pi,v),lambda u,v:(.46+u*1.54,v),reverse=True)
+grid('Pleats',180,66,lambda u,v:lower(u,v,True),lambda u,v:(.4+u*.395,v),reverse=True)
 # Pallu sweeps from the right hip to the opposite shoulder and falls behind.
 def cross(u,v):
  # Interpolate across the surface of the bust so the inner edge follows the body.
@@ -130,10 +132,10 @@ def cross(u,v):
  width=val(u,[(0,.085),(.25,.092),(.43,.134),(.60,.139),(.73,.097),(.92,.055),(1,.052)])[0]
  y=yy+(1-2*v)*width
  t=theta+(v-.5)*(.07+.97*smooth(.38,.79,u))
- x,_,z=torso(min(y,1.39),t,.021+.003*smooth(.36,.58,u))
+ x,_,z=torso(min(y,1.39),t,.022+.004*smooth(.36,.58,u))
  x+=.018*v*smooth(.41,.75,u)
  r=2*pi*(v*4.55+.041*cos(u*11)+.09*u)
- pleat=(.005*sin(r)+.0016*sin(2*r-1.2)+.004*sin(v*10+u*7))*(.38+.62*smooth(.22,.5,u))
+ pleat=(.008*sin(r)+.003*sin(2*r-1.2)+.005*sin(v*10+u*7))*(.38+.62*smooth(.22,.5,u))
  x+=pleat*sin(t);z+=pleat*cos(t)
  z+=.042*smooth(.38,.51,u)*(1-smooth(.67,.82,u))*(1-smooth(1.03,1.25,y))
  h=smooth(.685,.931,u)
@@ -144,13 +146,13 @@ def cross(u,v):
  z=z*(1-h)+(.097*cos(over*1.570796)-.008)*h+.030*smooth(.65,.77,u)*(1-h)
  
  return x,y,z
-grid('Sash',152,76,cross,lambda u,v:(1.67-1.16*u,v),reverse=True)
+grid('Sash',170,94,cross,lambda u,v:(1.67-1.16*u,v),reverse=True)
 def drop(u,v):
  x,y,z=cross(1,v)
  r=2*pi*(v*5.3+.18+.125*u)
  wave=sin(r)*.023+sin(2*r+.9)*.006+.023*sin(v*7+u*4.7)
- return (x+(.18*(v-.50)+.068)*smooth(.05,.85,u)+.02*sin(u*5.1),y-.897*u**1.46+.022*sin(11*v)*u**5,z-.182*(1-exp(-5.6*u))-.048*u+wave*smooth(0,.3,u))
-grid('Train',94,84,drop,lambda u,v:(.51*(1-u),v),reverse=True)
+ return (x+(.165*(v-.50)+.061)*smooth(.05,.85,u)+.02*sin(u*5.1),y-.934*u**1.42+.022*sin(11*v)*u**5,z-.164*(1-exp(-5.3*u))-.049*u+wave*smooth(0,.3,u))
+grid('Train',98,100,drop,lambda u,v:(.51*(1-u),v),reverse=True)
 def lathe(label,profile,mat):
  def lat(u,v):
   j=min(len(profile)-2,int(v*(len(profile)-1)));t=v*(len(profile)-1)-j

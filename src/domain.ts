@@ -1,12 +1,20 @@
 export const fabrics=['Banarasi','Kanjivaram','Chanderi','Organza'] as const
-export const motifs=['Buti','Paisley','Lotus','Plain'] as const
+export const motifs=['Buti','Paisley','Lotus','Plain','Jaal','Asavali','Peacock','Temple','Ashrafi','Mayilkan','Parrot','Gaj','Poppy','Jali','Rudraksha','Hamsa','Gulab','Chinar','Patola','Kalka bel'] as const
+export type Stroke={tool:'ink'|'erase'|'stamp',points:number[],weight:number,mirror:boolean,stamp:number}
+export type Art={name:string,size:number,turn:number,spacing:number,repeat:'Offset'|'Grid'|'Trellis',strokes:Stroke[]}
+export const fresh=():Art=>({name:'',size:100,turn:0,spacing:100,repeat:'Offset',strokes:[]})
+export function validArt(a:Art){
+ const inRange=(v:number,lo:number,hi:number)=>Number.isFinite(v)&&v>=lo&&v<=hi
+ return !!a&&typeof a.name==='string'&&a.name.length<=40&&inRange(a.size,40,155)&&inRange(a.turn,-180,180)&&inRange(a.spacing,60,180)&&['Offset','Grid','Trellis'].includes(a.repeat)&&Array.isArray(a.strokes)&&a.strokes.length<=240&&a.strokes.every(s=>!!s&&['ink','erase','stamp'].includes(s.tool)&&typeof s.mirror==='boolean'&&Number.isInteger(s.stamp)&&inRange(s.stamp,0,motifs.length-1)&&inRange(s.weight,1,256)&&Array.isArray(s.points)&&s.points.length>=2&&s.points.length%2===0&&s.points.length<=4096&&s.points.every(n=>inRange(n,0,512)))
+}
+export const motifName=(d:Design)=>d.art?.name.trim()||(d.art?.strokes.length?'Custom motif':motifs[d.motif])
 export const borders=['Fine','Classic','Grand'] as const
 export const finishes=['Gold','Silver','Copper','Tonal'] as const
 export const colours=[
  ['Peacock teal','#13615d'],['Sindoor red','#a12935'],['Rosewater','#df9f9f'],['Saffron','#d69132'],
  ['Champagne','#ebd7ad'],['Sage','#90a48a'],['Midnight blue','#293b65'],['Aubergine','#683f62']
 ] as const
-export type Design={fabric:number;motif:number;colour:string;border:number;zari:number}
+export type Design={fabric:number;motif:number;colour:string;border:number;zari:number;art?:Art}
 export const initial:Design={fabric:0,motif:0,colour:colours[0][1],border:1,zari:0}
 export const fields=[
  ['height','Height',130,210,164,'Barefoot, floor to crown'],
@@ -26,7 +34,7 @@ export const sample=Object.fromEntries(fields.map(([k,,,,v])=>[k,v])) as Measure
 export type Brief={name:string,contact:string,notes:string,occasion:string,unit:'cm'|'in',dims:Partial<Measures>,design:Design}
 export function empty():Brief{return {name:'',contact:'',notes:'',occasion:'',unit:'cm',dims:{length:550,width:114},design:{...initial}}}
 export function colourName(c:string){return colours.find(a=>a[1]===c)?.[0]??c.toUpperCase()}
-export function selected(d:Design){return [fabrics[d.fabric],colourName(d.colour),motifs[d.motif],borders[d.border]+' border',finishes[d.zari]+' zari']}
+export function selected(d:Design){return [fabrics[d.fabric],colourName(d.colour),motifName(d),borders[d.border]+' border',finishes[d.zari]+' zari']}
 export function display(v:number|undefined,unit:string){return v===undefined?'':String(+(v/(unit==='in'?2.54:1)).toFixed(2))}
 export function toCm(v:string,unit:string){
  if(!v.trim()||!Number.isFinite(Number(v)))return undefined

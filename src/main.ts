@@ -1,5 +1,6 @@
-import {fabrics,motifs,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,sample,selected,type Brief,type Dim,type Design} from './domain'
-import {ornament,swatch,canvas} from './weave'
+import {editMotif,thumbnail} from './editor'
+import {fabrics,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,sample,selected,type Brief,type Dim,type Design} from './domain'
+import {printTile,tile,swatch,canvas} from './weave'
 import {viewer} from './view'
 
 const $=<E extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<E>(s)!
@@ -37,14 +38,15 @@ function controls(z:number,spin:boolean){
  $('#zoom').textContent=Math.round(z*100)+'%'
  $('[data-act=spin]').setAttribute('aria-pressed',String(spin))
  $<HTMLButtonElement>('[data-act=minus]').disabled=z<=.6
- $<HTMLButtonElement>('[data-act=plus]').disabled=z>=2.6
+ $<HTMLButtonElement>('[data-act=plus]').disabled=z>=5
 }
 function fallback(){
  if(failed){const el=$('#static');el.innerHTML=''
  const c=canvas(420,160);c.fillStyle=b.design.colour;c.fillRect(0,0,420,160)
  const g=['#eed281','#e3e1dc','#db9267','#ffffff77'][b.design.zari];c.fillStyle=g
  const w=[6,15,25][b.design.border];c.fillRect(0,0,420,w);c.fillRect(0,160-w,420,w)
- if(b.design.motif!==3)for(let i=0;i<8;i++)for(let j=0;j<2;j++)ornament(c,b.design.motif,20+52*i+j*12,52+j*52,16,g)
+ const mask=tile(b.design,g)
+ for(let i=0;i<8;i++)for(let j=0;j<2;j++)printTile(c,mask,b.design,20+52*i+j*12,52+j*52,19)
  el.append(c.canvas)
  el.insertAdjacentHTML('beforeend','<div>'+safe(selected(b.design).join(' · '))+'</div><p>3D is unavailable. This is a flat colour study.<br>Enable graphics acceleration to use the fitting.</p><button class="link" data-act="retry">Retry 3D preview</button>')}
 }
@@ -73,6 +75,9 @@ function options(key:keyof Design,names:readonly string[],type:string){
 function sync(){
  const d=b.design
  all('button[data-key]').forEach(e=>e.setAttribute('aria-pressed',String(String(d[e.dataset.key as keyof Design])===e.dataset.val)))
+ all('button[data-key=motif]').forEach(el=>{
+  if(d.art||d.motif>3)el.setAttribute('aria-pressed',String(el.dataset.current==='yes'))
+ })
  $('#selected').textContent=colourName(d.colour)
  const custom=!colours.some(([_,c])=>c===d.colour)
  $('.picker').classList.toggle('selected',custom);$('.picker').style.background=custom?d.colour:''
@@ -87,9 +92,23 @@ function design(){
  '<div class="field"><div class="row"><div class="label">Colour</div><span id="selected" class="hair"></span></div><div class="palette" role="group" aria-label="Colour">'+
  colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+(i===4||i===2||i===5?'#213833':'white')+'"></button>').join('')+
  '<label class="picker" title="Custom colour">'+icon('plus')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'+
- '<div class="field"><div class="label">Motif</div>'+options('motif',motifs,'options motif')+'</div>'+
+ '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">Browse all '+motifs.length+' motifs</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
+ '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
  '<details class="field"><summary>Border &amp; zari<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment')+'</div></details>'
- all('.motif canvas').forEach((c,i)=>ornament((c as HTMLCanvasElement).getContext('2d')!,i,80,80,75,i===3?'#8d9188':'#a0793c',true))
+ const d=b.design
+ const extra=d.motif>3||!!d.art
+ all('.motif canvas').forEach((c,i)=>{
+  const special=extra&&i===3
+  const entry=special?d:{...d,motif:i,art:undefined}
+  thumbnail(c as HTMLCanvasElement,entry)
+  const button=c.closest('button')!
+  if(special){
+   button.dataset.val=String(entry.motif)
+   button.dataset.current='yes'
+   button.lastChild!.textContent=motifName(entry)
+   button.title=motifName(entry)
+  }
+ })
  $('details').ontoggle=()=>{
   if(!$<HTMLDetailsElement>('details')?.open)return
   if(matchMedia('(max-width:900px)').matches)window.scrollTo(0,document.body.scrollHeight)
@@ -123,7 +142,7 @@ function validate(scroll:boolean){
 const line=(k:string,v:string)=>'<div class="listline"><span>'+k+'</span><strong>'+safe(v)+'</strong></div>'
 function brief(forPaper=false){
  const d=b.design
- return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifs[d.motif])+line('Border',borders[d.border])+line('Zari',finishes[d.zari])
+ return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border])+line('Zari',finishes[d.zari])
 }
 const sizes=()=>fields.map(([k,name])=>line(name,display(b.dims[k],b.unit)+' '+b.unit)).join('')
 function review(){
@@ -213,10 +232,11 @@ function importFile(){
  const input=document.createElement('input');input.type='file';input.accept='.json'
  input.onchange=async()=>{
   try{
-   const file=input.files![0];if(!file||file.size>30000)throw Error()
+   const file=input.files![0];if(!file||file.size>5000000)throw Error()
    const json=JSON.parse(await file.text()),d=json.consultation as Brief
-   if(json.format!=='HB-1'||!['cm','in'].includes(d.unit)||![d.name,d.contact,d.occasion,d.notes].every(s=>typeof s==='string'&&s.length<=1500)||!/^#[a-f0-9]{6}$/i.test(d.design.colour))throw Error()
-   for(const k of ['fabric','motif','zari','border'] as const)if(!Number.isInteger(d.design[k])||d.design[k]<0||d.design[k]>(k==='border'?2:3))throw Error()
+   if(json.format!=='HB-1'||!d.dims||Array.isArray(d.dims)||typeof d.dims!=='object'||typeof d.design.colour!=='string'||!['cm','in'].includes(d.unit)||![d.name,d.contact,d.occasion,d.notes].every(s=>typeof s==='string'&&s.length<=1500)||!/^#[a-f0-9]{6}$/i.test(d.design.colour))throw Error()
+   for(const k of ['fabric','motif','zari','border'] as const)if(!Number.isInteger(d.design[k])||d.design[k]<0||d.design[k]>(k==='border'?2:k==='motif'?motifs.length-1:3))throw Error()
+   if(d.design.art!==undefined&&!validArt(d.design.art))throw Error()
    for(const [k,v] of Object.entries(d.dims))if(!fields.some(f=>f[0]===k)||!Number.isFinite(v))throw Error()
    replace(d)
   }catch{toast('Choose a valid HB consultation file.');modal.close()}
@@ -241,13 +261,28 @@ document.addEventListener('click',ev=>{
  const {act,step:next,key,val,unit,load,del}=el.dataset
  if(next!==undefined){go(+next);return}
  if(key&&val!==undefined){
-  if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'>]=Number(val)
+  if(key==='motif'){
+   if(el.dataset.current)return
+   delete b.design.art;b.design.motif=+val;dirty=true;design()
+   $(`[data-key=motif][data-val="${val}"]`).focus({preventScroll:true});return
+  }
+  if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'|'art'>]=Number(val)
   dirty=true;sync();return
  }
  if(unit){b.unit=unit as 'cm'|'in';measures();$('[data-unit="'+unit+'"]').focus({preventScroll:true});return}
  if(load!==undefined){const item=read()[+load];if(item)replace(item.data,item.id)}
  if(del!==undefined){const item=read()[+del];if(item)ask('Delete design?',item.label+' will be removed from this device.','Delete',()=>{if(write(read().filter(q=>q.id!==item.id)))saved()})}
  switch(act){
+  case 'library':case 'editMotif':case 'newMotif':{
+    const prior=structuredClone(b.design),wasDirty=dirty
+    editMotif(panel,$('footer'),b.design,act==='library'?'browse':act==='editMotif'?'edit':'blank',
+     d=>{b.design=d;dirty=true;refresh()},
+     apply=>{
+      if(!apply){b.design=prior;dirty=wasDirty}
+      go(0)
+     },toast)
+    break
+  }
   case 'pause':airOn=view?.action('pause')??true;wind();break
   case 'full':expand();break
   case 'saved':saved();break
