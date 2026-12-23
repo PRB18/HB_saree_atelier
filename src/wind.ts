@@ -5,6 +5,7 @@ import {DataTexture,DataUtils,HalfFloatType,LinearFilter,RGBAFormat} from 'three
 export function breezeField(){
  const nx=53,ny=15,N=nx*ny
  const height=new Float32Array(N),velocity=new Float32Array(N)
+ const sample=new Float32Array(N)
  const texels=new Uint16Array(4*N)
  const texture=new DataTexture(texels,nx,ny,RGBAFormat,HalfFloatType)
  texture.magFilter=texture.minFilter=LinearFilter
@@ -36,13 +37,14 @@ export function breezeField(){
  }
  function advance(seconds:number,response:number){
   debt+=Math.min(seconds,.06)
-  if(debt<dt)return
   while(debt>=dt){step(response);debt-=dt}
+  // Reconstruct the surface between fixed solver ticks on high refresh displays.
+  for(let i=0;i<N;i++)sample[i]=height[i]-velocity[i]*(dt-debt)
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
    const k=i+j*nx
-   const hx=height[i<nx-1?k+1:k]-height[i?k-1:k]
-   const hy=height[j<ny-1?k+nx:k]-height[j?k-nx:k]
-   texels[4*k]=DataUtils.toHalfFloat(height[k])
+   const hx=sample[i<nx-1?k+1:k]-sample[i?k-1:k]
+   const hy=sample[j<ny-1?k+nx:k]-sample[j?k-nx:k]
+   texels[4*k]=DataUtils.toHalfFloat(sample[k])
    texels[4*k+1]=DataUtils.toHalfFloat(hx*5.7)
    texels[4*k+2]=DataUtils.toHalfFloat(hy*6.2)
    texels[4*k+3]=DataUtils.toHalfFloat(velocity[k])

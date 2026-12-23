@@ -163,8 +163,8 @@ export function printTile(c:C,t:HTMLCanvasElement,d:Design,x:number,y:number,siz
  c.drawImage(t,-radius,-radius,2*radius,2*radius);c.restore()
 }
 export function patterns(d:Design){
- const m=canvas(1024,1024),b=canvas(384,256),p=canvas(768,1024)
- m.scale(2,2);p.scale(2,2);const stamp=tile(d)
+ const m=canvas(1024,1024),b=canvas(1152,768),p=canvas(768,1024)
+ m.scale(2,2);b.scale(3,3);p.scale(2,2);const stamp=tile(d)
  const k=d.fabric
  const plain=d.motif===3&&!d.art?.strokes.length
  if(!plain){
@@ -187,12 +187,23 @@ export function patterns(d:Design){
    dot(b,6+12*i,34,2.4);dot(b,6+12*i,207,3)
    if(i%2===0){let x=i*12;b.fillStyle='#ddd';path(b,'M'+x+' 231l12 18 12 -18Z',true)}
  }
+ // Fine couched diamond and seed rails along the selvedges.
+ for(let i=0;i<24;i++){
+  b.save();b.translate(i*16,0)
+  b.strokeStyle='#3a3a3a';b.lineWidth=1.2
+  path(b,'M0 23.5l8 -6 8 6 -8 6Z M0 207l8 -11 8 11 -8 11Z')
+  b.fillStyle='#fff';dot(b,8,23.5,1.8);dot(b,8,207,2.4)
+  b.restore()
+ }
  b.save();b.translate(0,51);vine(b,384,120);b.restore()
  for(let i=0;i<4;i++){
   const x=48+96*i,y=111+sin((x/384)*2*PI)*25
   b.save();b.translate(x,y)
   if(k===1){b.strokeStyle='#eee';b.lineWidth=4;path(b,'M-48 0 L0 -53 L48 0 L0 53Z')}
-  b.fillStyle='#191919';dot(b,0,0,36);ornament(b,[0,2,0,1][k],0,0,39,'white');b.restore()
+  b.fillStyle='#191919';dot(b,0,0,36);
+  b.strokeStyle='#ddd';b.lineWidth=1.25;b.beginPath();b.arc(0,0,37,0,2*PI);b.stroke()
+  for(let j=0;j<48;j++){b.fillStyle='white';dot(b,40*cos(PI*j/24),40*sin(PI*j/24),1.4)}
+  ornament(b,[0,2,0,1][k],0,0,39,'white');b.restore()
  }
  // Extra weft in the pallu. Repeated medallions and fine bands.
  for(const x of [0,8,21,64,72,306,316,357,372,380]){

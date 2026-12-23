@@ -4,6 +4,7 @@ import {drape} from './drape'
 import {patterns} from './weave'
 import {previewDims,sample,type Measures,type Brief} from './domain'
 
+import {restPalm} from './contact'
 import {pleatGrain} from './grain'
 import {breezeField} from './wind'
 import {vertex,fragment} from './silk'
@@ -64,24 +65,30 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const detailButton=document.querySelector<HTMLButtonElement>('[data-act=detail]')!
  const hint=document.querySelector<HTMLElement>('.hint')!
  const presets=document.querySelector<HTMLSelectElement>('#preset')!
- let targetZoom=1
- function focusDetail(value:boolean,view=value?'detail':'full'){
-   detail=value;panX=0;panY=0
+ let targetZoom=1,orbitX=0,orbitY=0
+ let glide:{at:number,x:number,y:number,z:number,angle:number,pitch:number}|undefined
+ function focusDetail(value:boolean,view=value?'detail':'full',animate=false){
+   glide=animate&&!reduced.matches?{at:performance.now(),x:panX,y:panY,z:zoom,angle:theta,pitch:tilt}:undefined
+   orbitX=orbitY=0;detail=value;panX=0;panY=0
    presets.value=view
    if(detail){
     spin=false;theta=0;tilt=0
     if(view==='pallu'){
       theta=fit?Math.PI+.16:0;zoom=fit?1.64:2.27
-      panX=fit?-.107:-1.40;panY=fit?.045*radius:-.036
+      panX=fit?-.107:-1.20;panY=fit?.045*radius:-.18
     }else if(view==='border'){
       zoom=fit?5.25:5.4
-      panX=fit?.005:.09;panY=fit?-.426*radius:-.795
+      panX=fit?.005:.09;panY=fit?-.432*radius:-.795
     }else{
       zoom=fit?6.8:7.4
       panX=fit?.012:.39;panY=fit?-.21*radius:-.152
     }
    }else{zoom=1;if(view==='full'){theta=tilt=0}}
    targetZoom=zoom
+   if(glide){
+     glide.angle=Math.atan2(Math.sin(glide.angle-theta),Math.cos(glide.angle-theta))
+     glide.pitch-=tilt;glide.x-=panX;glide.y-=panY
+   }
    detailButton.setAttribute('aria-pressed',String(detail))
    detailButton.querySelector('span')!.textContent=detail?'Full view':'Detail'
    hint.lastChild!.textContent=detail?'Drag to pan':'Drag to rotate'
@@ -91,16 +98,20 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  let autoWind=!reduced.matches
  let radius=1.9,centreY=.8,ratio=1
  const shadow=el.querySelector<HTMLElement>('.shadow')!
- function project(){
+ function project(progress=performance.now()){
    const compact=el.clientHeight<550
-   const span=(fit?Math.max(radius*(compact?1.31:1.16),radius*.66/ratio):Math.max(2.58,4.03/ratio))/zoom
+   const remain=glide&&!reduced.matches?1-T.MathUtils.smoothstep(progress-glide.at,0,520):0
+   if(!remain)glide=undefined
+   const mag=glide?zoom*Math.pow(glide.z/zoom,remain):zoom
+   if(glide){stage.rotation.y=theta+glide.angle*remain;stage.rotation.x=tilt+glide.pitch*remain}
+   const span=(fit?Math.max(radius*(compact?1.31:1.16),radius*.66/ratio):Math.max(2.58,4.03/ratio))/mag
    const offset=compact&&fit?.067:0
-   camera.position.x=panX
-   camera.position.y=panY-(detail?0:offset*span)
+   camera.position.x=panX+(glide?.x??0)*remain
+   camera.position.y=panY+(glide?.y??0)*remain-(detail?0:offset*span)
    camera.top=span/2;camera.bottom=-span/2;camera.right=span*ratio/2;camera.left=-camera.right;camera.updateProjectionMatrix()
    shadow.style.top=(fit?47.8-offset*100+50*radius/span:48+112/span)+'%'
    shadow.style.transform='translateX(-50%) scale('+zoom+')'
-   shadow.style.opacity=zoom>1.17?'0':'.75'
+   shadow.style.opacity=zoom>1.17?'0':fit?'.93':'.72'
    el.parentElement!.classList.toggle('zoomed',zoom>1.17)
    dirty=true
  }
@@ -109,7 +120,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   ratio=w/h;renderer.setPixelRatio(Math.min(devicePixelRatio,1.85));renderer.setSize(w,h,false);project();invalidate()
  }
  function draw(){
-  stage.rotation.y=theta;stage.rotation.x=tilt
+  if(!glide){stage.rotation.y=theta;stage.rotation.x=tilt}
   if(fit){
     renderer.setRenderTarget(depth);scene.overrideMaterial=depthOnly
     renderer.render(scene,lamp);scene.overrideMaterial=null;renderer.setRenderTarget(null)
@@ -163,10 +174,17 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    zoom=Math.abs(targetZoom-zoom)<.003||reduced.matches?targetZoom:T.MathUtils.damp(zoom,targetZoom,21,dt)
    project()
   }
+  if(orbitX||orbitY){
+    // Integrate deltas, keeping the requested angle independent of frame rate.
+    const follow=reduced.matches||Math.abs(orbitX)+Math.abs(orbitY)<.0005?1:1-Math.exp(-36*dt)
+    theta+=orbitX*follow;tilt=clamp(tilt+orbitY*follow,-.59,.55)
+    orbitX*=1-follow;orbitY*=1-follow;dirty=true
+  }
   if(spin){theta+=dt*.46;dirty=true}
   if(!fit&&autoWind){wind.advance(dt,common.breeze.value);dirty=true}
+  if(glide)project(now)
   if(dirty)draw()
-  if(targetZoom!==zoom||moving.length||spin||(!fit&&autoWind))invalidate()
+  if(glide||orbitX||orbitY||targetZoom!==zoom||moving.length||spin||(!fit&&autoWind))invalidate()
  }
  function invalidate(){dirty=true;if(!frame&&!disposing&&active&&!document.hidden)frame=requestAnimationFrame(loop)}
  function sizeDress(m:Measures,fabric:number){
@@ -194,6 +212,8 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
      const ry=y
      let X=ratios(y,sx),Z=ratios(y,sz)
      const arm=key.startsWith('Arm')||key.startsWith('Finger')
+     const right=x<0
+     let reach=.25,armDepth=1
      if(sleeve||arm){
       const side=Math.sign(x)
       // Sleeve cap, elbow and wrist share the same centre line. Vary the
@@ -217,8 +237,9 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
       const girth=clamp(.66+.34*bust,.83,1.33)
       x=side*cx(y)*root+(x-side*cx(y))*girth+side*delta*distance
       X=1;Z=girth
+      reach=.249*root+delta;armDepth=girth
      }
-     if(key==='Form'&&y>1.45){
+     if((key==='Form'||key==='Chignon')&&y>1.45){
       const h=T.MathUtils.smoothstep(y,1.45,1.54)
       X=T.MathUtils.lerp(X,.83+.17*shoulder,h);Z=T.MathUtils.lerp(Z,.83+.17*shoulder,h)
      }
@@ -233,9 +254,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
        const padding=T.MathUtils.smoothstep(1.075-y,0,.155)
        x*=1+.43*padding;z*=1+.36*padding
      }
-     if(sleeve){
-       const w=1-T.MathUtils.smoothstep(y,1.15,1.34);y-=(m.sleeve-22)*.008*w;x+=Math.sign(x)*.0016*(m.sleeve-22)*w
-     }
+
      let Y=1.05*hem+(y-1.05)*(y<1.05?hem:upper)
      if(tail){
       const w=T.MathUtils.smoothstep(1.44-ry,0,.88)
@@ -252,17 +271,48 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
      if(key==='Pleats')z+=.005*hips
      if(key==='Sash')z*=1+.075*(width-1)*T.MathUtils.smoothstep(1.4-ry,0,.1)
      // Counterpose around the hip and shift the ribcage back towards centre.
-     const shift=.018*Math.exp(-Math.pow((y-.85)/.42,2))-.009*T.MathUtils.smoothstep(y,1,1.5)
+     const shift=.026*Math.exp(-Math.pow((y-.85)/.42,2))-.012*T.MathUtils.smoothstep(y,1,1.5)
      if(arm||sleeve)Y=1.05*hem+.3*upper+(y-1.35)*T.MathUtils.lerp(upper,tall,T.MathUtils.smoothstep(1.28-y,0,.34))
-     if(key==='Form'&&y>1.48)Y=1.05*hem+.43*upper+(y-1.48)*(.8+.2*tall)
+     if((key==='Form'||key==='Chignon')&&y>1.48)Y=1.05*hem+.43*upper+(y-1.48)*(.8+.2*tall)
      if(key.startsWith('Foot'))Y=y
-     const slope=.043*T.MathUtils.smoothstep(y,.78,1.31)-.036*Math.exp(-Math.pow((y-.84)/.22,2))
-     a.setXYZ(i,x*X+shift,Y+x*slope,z*Z)
+     const slope=.058*T.MathUtils.smoothstep(y,.78,1.31)-.036*Math.exp(-Math.pow((y-.84)/.22,2))
+     let px=x*X+shift,py=Y+x*slope,pz=z*Z
+     if(arm||sleeve){
+       // A resting arm bends about the elbow, then articulates independently
+       // at the wrist. The offset keeps the palm over the measured hip.
+       const flex=T.MathUtils.smoothstep(1.29-y,0,.24)
+       const swing=T.MathUtils.smoothstep(1.105-y,0,.11)
+       if(right){
+         const wrist=T.MathUtils.smoothstep(.89-y,0,.10)
+         const depth=.186*hips+.014
+         const d=1.052-y
+         const t=clamp(d/.212,0,1)
+         const along=Math.max(0,.84-y)
+         const palm=Math.min(.16,along)
+         const offset=(z-.162*T.MathUtils.smoothstep(1.07-y,0,.26)-.01*Math.min(1,along/.09))*armDepth
+         const lateral=x+reach
+         // Orient hand cross-sections normal to the curved forearm.
+         const turn=.54+.76*wrist
+         const u=lateral*Math.cos(turn)+offset*.34*Math.sin(turn)
+         const v=-lateral*Math.sin(turn)+offset*.34*Math.cos(turn)
+         const xx=-reach-.035+(.118+.11*(hips-1))*t*t+.041*t*(1-t)+palm*.91+u
+         const yy=1.05*hem+.30*upper-.298*tall-.114*t*tall-.36*palm*tall+offset*.94
+         const zz=depth*(1.09*t-.09*t*t)+v+.033*Math.sin(palm*12)
+         px=T.MathUtils.lerp(px-.035*flex,xx+shift,swing)
+         py=T.MathUtils.lerp(py,yy,swing)
+         pz=T.MathUtils.lerp(pz,zz,swing)
+       }else{
+         px+=.011*flex-.014*T.MathUtils.smoothstep(1.024-y,0,.33)
+         pz+=.014*flex+.018*swing
+       }
+     }
+     a.setXYZ(i,px,py,pz)
     }
     if(key==='Pleats')pleatGrain(obj.geometry,.50+m.hip/194)
     if(crease)crease.needsUpdate=true
     a.needsUpdate=true;obj.geometry.computeVertexNormals();obj.geometry.computeBoundingSphere()
   }
+  restPalm(sizes)
   radius=1.05*hem+.43*upper+.245*(.8+.2*tall);centreY=radius/2;dress.position.y=-centreY
  }
  function update(b:Brief,mannequin:boolean){
@@ -293,7 +343,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    shadow.classList.toggle('small',fit);project();invalidate()
  }
  function action(kind:string){
-   if(kind==='detail')focusDetail(!detail)
+   if(kind==='detail')focusDetail(!detail,detail?'full':'detail',true)
    if(kind==='plus'||kind==='minus'){
     targetZoom=clamp(Math.round(10*targetZoom)+(kind==='plus'?2:-2),6,120)/10
     if(reduced.matches)zoom=targetZoom
@@ -316,13 +366,13 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    project()
  }
  const abort=new AbortController();const opts={signal:abort.signal}
- presets.addEventListener('change',()=>{focusDetail(presets.value!=='full',presets.value);project();invalidate()},opts)
+ presets.addEventListener('change',()=>{focusDetail(presets.value!=='full',presets.value,true);project();invalidate()},opts)
  let drag:{x:number;y:number;id:number}|undefined
  canvas.addEventListener('pointerdown',e=>{if(drag)return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId};spin=false;notify(zoom,false)},opts)
  canvas.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return
   if(detail)pan(e.clientX-drag.x,e.clientY-drag.y)
-  else {theta+=(e.clientX-drag.x)*5.4/canvas.clientWidth;tilt=clamp(tilt+(e.clientY-drag.y)*.005,-.59,.55)}
+  else {orbitX+=(e.clientX-drag.x)*5.4/canvas.clientWidth;orbitY+=(e.clientY-drag.y)*.005}
   drag.x=e.clientX;drag.y=e.clientY;invalidate()
  },opts)
  canvas.addEventListener('lostpointercapture',()=>{drag=undefined},opts)
@@ -341,7 +391,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   renderer.dispose()
  }
  return {update,action,dispose,stats:()=>renderer.info.render,shot:()=>{
-   settle(Infinity)
+   glide=undefined;settle(Infinity)
    const prev=[theta,tilt,zoom]
    try{
     theta=0;tilt=0;zoom=1

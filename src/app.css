@@ -28,12 +28,12 @@ nav>i{width:clamp(18px,2.8vw,68px);height:1px;background:#dcded6}
 .actions button{font-size:13px;font-weight:520;min-height:42px}
 .actions button:last-child{border:1px solid #dfdfd6;border-radius:50%;width:37px;min-height:37px}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(480px,38.5vw,665px);height:calc(100dvh - var(--top));min-height:525px}
-#studio{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 49% 41%,#faf8f0 5%,#f1eee5 69%,#eae7dc 100%)}
+#studio{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 41% 36%,#fffcf4 8%,#ede8de 63%,#d5ccbe 110%)}
 #view{position:absolute;inset:0}
 #scene{position:absolute;display:block;inset:0;outline-offset:-4px;touch-action:none;cursor:grab;width:100%;height:100%}
 #scene:active{cursor:grabbing}
 .shadow{position:absolute;left:50%;top:77%;width:73%;height:5.7%;pointer-events:none;filter:blur(9px);background:radial-gradient(closest-side,#5c493c47,#59493500);transition:opacity .3s;transform:translateX(-50%)}
-.shadow.small{top:90.7%;width:40%;height:5.5%;filter:blur(5px)}
+.shadow.small{top:90.7%;width:40%;height:5.5%;filter:blur(4px);background:radial-gradient(closest-side,#3926177d,#614a3830 48%,#795d4100)}
 #viewtop,.controls{display:flex;align-items:center;justify-content:space-between;position:absolute;pointer-events:none;left:clamp(20px,2.5vw,50px);right:clamp(20px,2.5vw,50px);color:#4f5951}
 #viewtop{top:27px}
 #viewtop>div{display:flex;gap:10px}
