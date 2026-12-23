@@ -54,34 +54,86 @@ def grid(name,n,k,fn,tex,mat=silk,grp=dress,reverse=False):
    if i*j:
     t=i*(k+1)+j;face=(t-k-2,t-1,t,t-k-1)
     fs.append(face[::-1] if reverse else face)
- return make(name,vs,fs,ts,mat,grp)
-# The two selvedges follow different catenaries. The pallu is nearer the lens.
-# Control values: along cloth, upper x/y/z, lower x/y/z.
-path=[
- (0,-1.74,.12,.60,-1.18,-.85,.86),
- (.10,-1.49,.45,.31,-.89,-.54,.64),
- (.23,-1.20,.70,-.08,-.54,-.20,.35),
- (.34,-.98,.58,-.36,-.29,-.30,.04),
- (.445,-.58,.24,-.46,-.07,-.62,-.08),
- (.56,-.04,.17,-.28,.46,-.64,.05),
- (.665,.49,.48,-.01,.95,-.35,.27),
- (.765,.96,.91,.18,1.31,-.06,.48),
- (.85,1.30,.83,.02,1.59,-.12,.16),
- (.92,1.37,.60,-.40,1.57,-.40,-.36),
- (1,1.10,.13,-.79,1.25,-.82,-.71)]
+ ob=make(name,vs,fs,ts,mat,grp)
+ if name not in ['Flight','Wrap','Pleats','Train','Sash','Bodice','SleeveL','SleeveR']: return ob
+ # A second UV set holds lengths along the loom in metres. Use the median
+ # length across the panel with a local correction for curvature near the edge.
+ def distance(i,j):
+  return sqrt(sum((a-b)**2 for a,b in zip(vs[i],vs[j])))
+ step=k+1
+ run=[0.]*len(vs);crosswise=[0.]*len(vs)
+ for i in range(n+1):
+  for j in range(k+1):
+   h=i*step+j
+   if i:run[h]=run[h-step]+distance(h,h-step)
+   if j:crosswise[h]=crosswise[h-1]+distance(h,h-1)
+ samples=[sum(run[i*step+j] for j in range(step))/step for i in range(n+1)]
+ coords=[]
+ for i in range(n+1):
+  for j in range(k+1):
+   h=i*step+j
+   weight=.18 if name in ['Wrap','Pleats'] else .34
+   warp=samples[i]*(1-weight)+run[h]*weight
+   weft=crosswise[i*step+k]-crosswise[h]
+   if name=='Flight':weft=(.82*j/k+.18*crosswise[h]/crosswise[i*step+k])*1.14
+   if name=='Train':warp=samples[n]-samples[i]
+   if name in ['Pleats','Wrap']:weft=(1-j/k)*1.015
+   if name=='Sash':warp=samples[n]-samples[i]+.98
+   if name=='Pleats':warp+=.545
+   coords.append((warp,1-weft))
+ # Roll the exposed edge around a small hem. Give its underside a
+ # short return, so an edge-on border has a real silhouette in all views.
+ if name in ['Train','Flight','Wrap','Pleats','Sash','SleeveL','SleeveR','Bodice']:
+  edges=[([i*step+k for i in range(n+1)],-1)]
+  if name in ['Flight','Sash','Train','Bodice']: edges.append(([i*step for i in range(n+1)],1))
+  if name=='Flight':edges.extend([(list(range(step)),step),([n*step+j for j in range(step)],-step)])
+  if name=='Train':edges.append(([n*step+j for j in range(step)],-step))
+  for edge,along in edges:
+   start=len(vs)
+   for h,idx in enumerate(edge):
+    P=Vector(vs[idx]);I=Vector(vs[idx+along])-P
+    V=Vector(vs[edge[min(h+1,len(edge)-1)]])-Vector(vs[edge[max(0,h-1)]])
+    outward=I.cross(V).normalized()
+    if along<0:outward=-outward
+    if name in ['Wrap','Pleats','Bodice','SleeveL','SleeveR']:
+     if outward.x*P.x+outward.z*P.z<0:outward=-outward
+    elif name=='Train' and outward.z>0:outward=-outward
+    elif name=='Sash' and outward.x*P.x+outward.z*P.z<0:outward=-outward
+    r=.00085 if name not in ['Bodice','SleeveL','SleeveR'] else .00055
+    for l,(a,b) in enumerate([(0,0),(-1,1),(0,2),(3,2.2)]):
+     vs.append(tuple(P+I.normalized()*a*r-outward*b*r))
+     ts.append(ts[idx])
+     coords.append(coords[idx])
+     if h*l:
+      f=start+4*h+l
+      fs.append((f-5,f-1,f,f-4))
+  m=ob.data
+  bpy.data.objects.remove(ob,do_unlink=True)
+  bpy.data.meshes.remove(m)
+  ob=make(name,vs,fs,ts,mat,grp)
+ layer=ob.data.uv_layers.new(name='Cut')
+ layer.data.foreach_set('uv',[c for lp in ob.data.loops for c in coords[lp.vertex_index]])
+ ob.data.uv_layers.active_index=0
+ return ob
+# Centre path with a heavier, hanging brocade end. Cross-sections roll
+# progressively about the warp with shallow secondary folds at the supports.
+path=[(0,-1.51,-.36,.46,-.51,-.22),(.09,-1.45,.085,.28,-.65,-.36),
+ (.20,-1.195,.49,-.10,-.42,-.52),(.31,-.87,.40,-.51,.13,-.39),
+ (.43,-.523,.049,-.617,.44,.08),(.57,-.013,-.251,-.359,.23,.31),
+ (.67,.426,-.167,.082,-.06,.29),(.79,.91,.14,.383,-.35,.045),
+ (.9,1.30,.315,.229,-.21,-.31),(1,1.662,.215,-.226,.205,-.43)]
 def floating(u,v):
- a,b,c,d,e,f=val(u,path)
- phi=v*2*pi
- r=phi*(4.1+u*.4)+3*sin(u*5-.3)+u*3+.45*sin(phi+u*9)
- broad=sin(phi*1.62+u*9)
- folds=.061*sin(r)+.017*sin(1.92*r+1.3)+.009*sin(r*3.3+u*5)
- g=(.43+.57*(1-smooth(.08,.45,u))+.34*smooth(.55,.87,u))
- edge=(.009*sin(41*u+v*3)+.004*sin(79*u))*(abs(v-.5)*2)**5
- x=a+(d-a)*v+.09*sin(v*pi)*cos(u*8)+g*folds*(.42*cos(5*u))+.03*sin(u*13+v*4)
- y=b+(e-b)*v+.032*broad+.043*sin(pi*v)*cos(11*u)+folds*.30*g+edge
- z=c+(f-c)*v+.114*broad+folds*g+.135*sin(pi*v)+.07*cos(15*u+v*6)
+ x,y,z,slant,roll=val(u,path)
+ a=.5-v
+ # Irregular flutes converge into two tension points.
+ p=2*pi*(v*3.18+.28*sin(7*u+1.3)+.156*sin(3.5*v+5*u))
+ amp=.51+.55*exp(-((u-.22)/.14)**2)+.48*exp(-((u-.88)/.15)**2)
+ depth=amp*(.071*sin(p)+.016*sin(2*p+.84)+.032*sin(p*.61-6*u))+.085*sin(8*v+5*u)
+ x+=a*slant+depth*.39*cos(6*u)
+ y+=a*sqrt(max(.25,1.13-slant**2-roll**2))-.052*(1-4*a*a)+depth*.24
+ z+=a*roll+depth+.17*(1-4*a*a)*sin(5*u+.4)
  return x,y,z
-grid('Flight',216,124,floating,lambda u,v:(u*5.5,v),silk,air,True)
+grid('Flight',228,126,floating,lambda u,v:(u*5.5,v),silk,air,True)
 # Body measurements in metres. Radii include garment ease where relevant.
 profile=[(.70,.174,.123),(.81,.184,.132),(.875,.183,.131),(.952,.151,.115),(1.035,.126,.094),(1.11,.134,.102),(1.18,.15,.112),(1.236,.158,.126),(1.285,.158,.119),(1.328,.169,.088),(1.368,.186,.072),(1.4,.161,.061),(1.426,.074,.056),(1.449,.055,.050),(1.51,.052,.049),(1.518,.051,.048)]
 def torso(y,t,margin=0):
@@ -89,11 +141,11 @@ def torso(y,t,margin=0):
  x=(rx+margin)*sin(t);z=(rz+margin)*cos(t)
  z+=.021*exp(-((abs(x)-.069)/.058)**2-((y-1.233)/.067)**2)*max(0,cos(t))-.01*exp(-((y-.826)/.1)**2)
  return x,y,z
-grid('Form',128,94,lambda u,v:torso(.70+.818*v,2*pi*u),lambda u,v:(u,v),linen)
+
 def blouse(u,v):
  t=u*2*pi
  bottom=1.103+.009*cos(t*2)
- neck=1.391-.119*max(0,cos(t))**4-.092*max(0,-cos(t))**4
+ neck=1.391-.109*max(0,cos(t))**4-.092*max(0,-cos(t))**4
  return torso(bottom+(neck-bottom)*v,t,.005)
 grid('Bodice',124,52,blouse,lambda u,v:(u,.46*(1-v)+.54))
 # Sleeve caps, tapered around an outward-sloping axis.
@@ -103,85 +155,130 @@ for sign,label in [(-1,'R'),(1,'L')]:
   x,y,r=val(v,[(0,.117,1.343,.026),(.15,.156,1.354,.057),(.32,.18,1.312,.061),(.66,.204,1.231,.051),(1,.221,1.155,.047)])
   return sign*(x+cos(t)*r*.959),y+cos(t)*r*(.65-.40*smooth(.12,.48,v)),sin(t)*r*.98
  grid('Sleeve'+label,60,32,sleeve,lambda u,v:(.34*u,.74+.26*v),reverse=sign<0)
- grid('SleeveEnd'+label,60,4,lambda u,v:tuple(a*(1-v)+b*v for a,b in zip(sleeve(u,1),[sign*.221,1.16,0])),lambda u,v:(u,v),seam)
-# Underskirt, hip wrap and a separate fan of pressed front pleats.
+# A lightly turned, unpainted atelier mannequin. All measurements are metres.
+def head(u,v):
+ t=u*2*pi
+ y,rx,rz,front=val(v,[(0,1.464,.046,.043,0),(.18,1.514,.043,.042,0),(.235,1.524,.045,.046,.008),(.31,1.549,.048,.063,.018),(.45,1.589,.067,.087,.010),(.68,1.652,.076,.096,-.001),(.85,1.699,.063,.074,.001),(.94,1.717,.039,.046,0),(1,1.725,.0003,.0004,0)])
+ x=rx*sin(t);z=rz*cos(t)+front
+ y-=.011*smooth(1.51,1.544,y)*(1-smooth(1.544,1.59,y))*max(0,cos(t))**3
+ z+=.009*exp(-((y-1.534)/.018)**2)*max(0,cos(t))**4
+ a=-.20*smooth(1.478,1.557,y)
+ return x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a)
+def figure(u,v):
+ y=.70+v*1.026
+ if y<1.445:return torso(y,u*2*pi)
+ p=head(u,sat((y-1.445)/.281))
+ body=torso(y,2*pi*u)
+ w=smooth(1.445,1.499,y)
+ return tuple(a*(1-w)+b*w for a,b in zip(body,p))
+grid('Form',112,154,figure,lambda u,v:(u,v),linen)
+# The inset arm continues into the sleeve. The elbows have unequal flexion.
+for sign,label in [(-1,'R'),(1,'L')]:
+ def limb(u,v):
+  a=2*pi*u
+  x,y,z,rx,rz=val(v,[(0,.166,1.339,0,.032,.032),(.15,.202,1.24,0,.043,.043),(.31,.222,1.156,0,.040,.040),(.46,.244,1.062,-.011,.031,.036),(.55,.251,1.011,0,.033,.036),(.80,.253,.861,.078,.021,.024),(.84,.251,.841,.088,.017,.023),(.93,.249,.787,.105,.015,.034),(.98,.248,.76,.107,.012,.031),(1,.248,.747,.108,.008,.026)])
+  bend=smooth(.44,.96,v)
+  return (x+rx*cos(a))*sign,y+.01*cos(a)*(1-bend),z+rz*sin(a)+(.055 if sign<0 else -.024)*bend
+ grid('Arm'+label,40,60,limb,lambda u,v:(u,v),linen,reverse=sign<0)
+ for f in range(5):
+  def digit(u,v):
+   a=u*2*pi
+   if f<4:
+    r=(.0092-.002*v)*sqrt(max(.001,1-max(0,(v-.84)/.16)**2))
+    x=.249-.013*v*v+.001*sin(pi*v)
+    y=.779-v*[.084,.098,.104,.094][f]
+    z=.107+(f-1.5)*(.014+.002*v)+.008*v
+   else:
+    r=.012*sqrt(max(.001,1-max(0,(v-.8)/.2)**2))
+    x=.246-.020*v
+    y=.812-.067*v
+    z=.112+.041*v
+   return sign*(x+r*cos(a)),y,z+r*sin(a)+(.055 if sign<0 else -.024)
+  grid('Finger'+label+str(f),12,13,digit,lambda u,v:(u,v),linen,reverse=sign<0)
+ def shoe(u,v):
+  t=2*pi*u
+  y,x,z,centre=val(v,[(0,.011,.0001,.0001,.03),(.08,.012,.039,.096,.036),(.16,.018,.043,.115,.042),(.29,.031,.042,.114,.042),(.44,.049,.04,.085,.022),(.72,.077,.029,.044,-.026),(1,.149,.032,.039,-.039)])
+  return sign*(.073+x*sin(t)+z*cos(t)*.13),y,z*cos(t)+centre+(.024 if sign<0 else -.025)
+ grid('Foot'+label,44,26,shoe,lambda u,v:(u,v),linen,reverse=sign<0)
+# A close-cut inner skirt sits below the wrap. A raised waistband receives the tucks.
+def lining(u,v):
+ t=(u-.5)*2*pi
+ x,z=val(v,[(0,.133,.102),(.08,.151,.117),(.21,.187,.138),(.32,.18,.13),(.61,.153,.126),(1,.157,.125)])
+ return (x+.002*cos(14*t))*sin(t),1.044-v*.974,(z+.003*sin(12*t))*cos(t)-.008*exp(-((v-.21)/.085)**2)
+grid('Petticoat',96,44,lining,lambda u,v:(u,v),silk,reverse=True)
 def lower(a,v,panel=False):
- y=1.051-.992*v
- hem=smooth(.23,1,v)
- baseX,baseZ=val(v,[(0,.136,.103),(.09,.163,.128),(.19,.195,.147),(.28,.195,.146),(.45,.189,.148),(.72,.196,.151),(1,.254,.198)])
+ y=1.053-1.014*v
+ baseX,baseZ=val(v,[(0,.138,.106),(.09,.164,.13),(.19,.197,.154),(.28,.194,.148),(.45,.181,.14),(.72,.18,.143),(1,.208,.163)])
  t=a
- fold=(.010*sin(12*t+1.65*v)+.005*sin(21*t-.7*v)+.004*cos(30*t+2*v)+.002*sin(39*t))*(.14+.7*hem)
+ fold=(.005*sin(10*t+1.15*v)+.003*sin(17*t-.7*v)+.002*cos(27*t+2*v))*(.10+.67*v)
  if panel:
-  fan=(a-.5)
-  t=-.125+fan*(.61+.56*v)+.05*sin(4*v)*v
-  wave=2*pi*(a*7+.035*sin(v*6)+.2)
-  fold=.015+.018*v
-  y-=.012*(1-v)**8
-  # The WebGL drape adjusts this fan to the available yardage.
-  fold+=(.008+.013*v)*(sin(wave)+.19*sin(2*wave+.4))
-  t+=.016*cos(wave)
+  t=.061+(a-.5)*(.49+.83*v)
+  wave=2*pi*a*7
+  fold=.015+.018*v+(.008+.013*v)*sin(wave)
+  y-=.004*(1-v)**8
+  t+=.012*cos(wave)
  x=(baseX+fold)*sin(t)
  z=(baseZ+fold)*cos(t)
- return x,y+(.009*sin(9*t+1)+.003*sin(20*t))*v**4+.005*cos(t*3)*(1-v)**4,z
+ return x,y+(.004*sin(8*t+1)+.002*sin(13*t))*v**4+.003*cos(t*3)*(1-v)**4,z
 grid('Wrap',240,90,lambda u,v:lower((u-.5)*2*pi,v),lambda u,v:(.46+u*1.54,v),reverse=True)
-grid('Pleats',180,66,lambda u,v:lower(u,v,True),lambda u,v:(.4+u*.395,v),reverse=True)
-# Pallu sweeps from the right hip to the opposite shoulder and falls behind.
+grid('Pleats',200,78,lambda u,v:lower(u,v,True),lambda u,v:(.4+u*.395,v),reverse=True)
+# One continuous upper edge runs from the tucked corner around the back,
+# under the right arm and over the wearer's left shoulder.
 def cross(u,v):
- # Interpolate across the surface of the bust so the inner edge follows the body.
- theta,yy=val(u,[(0,-4.55,.957),(.19,-2.90,.978),(.33,-1.69,.98),(.43,-.88,1.015),(.54,-.37,1.086),(.66,.08,1.181),(.76,.47,1.27),(.89,.85,1.371),(1,1.14,1.417)])
- width=val(u,[(0,.085),(.25,.092),(.43,.134),(.60,.139),(.73,.097),(.92,.055),(1,.052)])[0]
- y=yy+(1-2*v)*width
- t=theta+(v-.5)*(.07+.97*smooth(.38,.79,u))
- x,_,z=torso(min(y,1.39),t,.022+.004*smooth(.36,.58,u))
- x+=.018*v*smooth(.41,.75,u)
- r=2*pi*(v*4.55+.041*cos(u*11)+.09*u)
- pleat=(.008*sin(r)+.003*sin(2*r-1.2)+.005*sin(v*10+u*7))*(.38+.62*smooth(.22,.5,u))
- x+=pleat*sin(t);z+=pleat*cos(t)
- z+=.042*smooth(.38,.51,u)*(1-smooth(.67,.82,u))*(1-smooth(1.03,1.25,y))
- h=smooth(.685,.931,u)
- x=x*(1-h)+(.067+.141*v)*h
- top=1.438-.041*v+pleat*.59
- over=sat((u-.83)/.17)
- y=y*(1-h)+(top-.055*(1-sin(over*1.570796)))*h
- z=z*(1-h)+(.097*cos(over*1.570796)-.008)*h+.030*smooth(.65,.77,u)*(1-h)
- 
+ t,top,btm=val(u,[(0,-6.18,1.041,1.034),(.075,-5.57,1.047,.955),(.17,-4.43,1.048,.898),(.26,-3.11,1.05,.997),(.343,-1.68,1.061,.901),(.43,-.935,1.15,.844),(.53,-.41,1.217,.937),(.64,.036,1.295,1.046),(.76,.49,1.359,1.172),(.88,.81,1.412,1.304),(1,1.14,1.427,1.39)])
+ y=top*(1-v)+btm*v
+ t+=(v-.5)*(.035+1.13*smooth(.38,.79,u))
+ # Stacked folds and a broad, much flatter outer border.
+ r=2*pi*(v*5.07+.056*cos(u*10)+.10*u)
+ pleat=(.006*sin(r)+.002*sin(2*r-1.05)+.003*sin(v*10+u*7))*(.36+.64*smooth(.22,.44,u))*(1-.85*smooth(.65,.77,v))
+ x,_,z=torso(min(y,1.39),t,.020+pleat)
+ if y<1.092:
+  ax,az=val(y,[(.75,.21,.171),(.86,.208,.17),(.95,.179,.145),(1.05,.149,.116),(1.092,.15,.118)])
+  w=1-smooth(1.028,1.092,y)
+  x=x*(1-w)+(ax+pleat)*sin(t)*w
+  z=z*(1-w)+(az+pleat)*cos(t)*w
+ z+=.046*smooth(.36,.49,u)*(1-smooth(.63,.79,u))*(1-smooth(.968,1.22,y))
+ h=smooth(.72,.93,u)
+ x=x*(1-h)+(.060+.158*v)*h
+ top=1.434-.038*v+pleat*.39
+ over=sat((u-.825)/.175)
+ y=y*(1-h)+(top-.064*(1-sin(over*pi/2)))*h
+ z=z*(1-h)+(.096*cos(over*pi/2)-.009)*h+.029*smooth(.67,.795,u)*(1-h)
  return x,y,z
-grid('Sash',170,94,cross,lambda u,v:(1.67-1.16*u,v),reverse=True)
+grid('Sash',204,100,cross,lambda u,v:(1.67-1.16*u,v),reverse=True)
 def drop(u,v):
  x,y,z=cross(1,v)
- r=2*pi*(v*5.3+.18+.125*u)
- wave=sin(r)*.023+sin(2*r+.9)*.006+.023*sin(v*7+u*4.7)
- return (x+(.165*(v-.50)+.061)*smooth(.05,.85,u)+.02*sin(u*5.1),y-.934*u**1.42+.022*sin(11*v)*u**5,z-.164*(1-exp(-5.3*u))-.049*u+wave*smooth(0,.3,u))
-grid('Train',98,100,drop,lambda u,v:(.51*(1-u),v),reverse=True)
+ r=2*pi*(v*4.45+.13+.06*u)
+ wave=(sin(r)*.019+sin(2*r+.9)*.005+.017*sin(v*6+u*4.2))*(1-.67*smooth(.61,.85,v))
+ return (x+(.149*(v-.56)-.003)*smooth(.05,.85,u)+.012*sin(u*5.1),y-.997*u**1.4+.009*sin(11*v)*u**5,z-.141*(1-exp(-5.77*u))-.054*u+wave*smooth(0,.34,u))
+grid('Train',108,100,drop,lambda u,v:(.51*(1-u),v),reverse=True)
 def lathe(label,profile,mat):
  def lat(u,v):
   j=min(len(profile)-2,int(v*(len(profile)-1)));t=v*(len(profile)-1)-j
   (r0,y0),(r1,y1)=profile[j:j+2];r=r0+(r1-r0)*t
   return r*sin(u*2*pi),y0+(y1-y0)*t,r*cos(u*2*pi)
  grid(label,80,len(profile)-1,lat,lambda u,v:(u,v),mat)
-lathe('Collar',[(.051,1.506),(.054,1.511),(.054,1.518),(.049,1.523),(.0002,1.524)],gold)
-lathe('Finial',[(.022,1.524),(.022,1.53),(.012,1.537),(.014,1.544),(.019,1.553),(.017,1.563),(.01,1.568),(.0001,1.57)],gold)
-lathe('Base',[(.001,.001),(.218,.001),(.222,.005),(.222,.013),(.217,.017),(.18,.02),(.048,.022),(.024,.032),(.014,.043),(.014,.768)],gold)
+lathe('Base',[(.001,.001),(.227,.001),(.235,.004),(.235,.009),(.227,.012),(.0002,.012)],gold)
 # Fine paired tassels along the free pallu edge, individual twisted stems.
 def fringe(label,fn,number,length,grp,flight):
  verts=[];faces=[];tex=[]
  for i in range(number):
   v=(i+.5)/number
   p=Vector(fn(0 if flight else 1,v))
-  d=Vector((-.034 if flight else .003,-length*(1+.11*sin(i*3.)),-.003))
+  d=Vector((-.026 if flight else .003,-length*(1+.055*sin(i*3.)),-.003))
   for l in range(3):
    start=len(verts)
    for j,(t,r) in enumerate([(0,.0015),(.27,.0019),(.37,.0054),(.44,.0045),(.48,.0025),(.78,.003),(1,.0015)]):
     for k in range(6):
      a=k*pi/3
      move=Vector((r*cos(a)+(.004*(l-1))*smooth(.45,1,t),r*sin(a)*.12,r*sin(a)+.005*sin(6*v+t*7)*t))
-     verts.append(p+d*t+move);tex.append((i/number,v))
+     verts.append(p+d*t+move);tex.append((t if flight else i/number,v))
      if j:
       b=start+6*(j-1);a=b+k;c=b+(k+1)%6
       faces.append((a,c,c+6,a+6))
  make(label,verts,faces,tex,gold,grp)
-fringe('Fringe',floating,34,.114,air,True)
-fringe('Tassels',drop,23,.068,dress,False)
+fringe('Fringe',floating,42,.088,air,True)
+fringe('Tassels',drop,27,.054,dress,False)
 # Bake local ambient visibility to vertices for stable self shadowing during orbit.
 from mathutils.bvhtree import BVHTree
 def occlusion(group,reach):
@@ -230,5 +327,5 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 for n in ['silk','fitting']:bpy.ops.import_scene.gltf(filepath=str(OUT/(n+'.glb')))
 for ob in bpy.context.scene.objects:
  if ob.type=='MESH':
-  print(ob.name,len(ob.data.vertices),[round(v,3) for v in ob.dimensions],len(ob.data.uv_layers));assert len(ob.data.uv_layers)==1
+  print(ob.name,len(ob.data.vertices),[round(v,3) for v in ob.dimensions],len(ob.data.uv_layers));assert len(ob.data.uv_layers)==(2 if ob.name in ['Flight','Wrap','Pleats','Train','Sash','Bodice','SleeveL','SleeveR'] else 1)
 

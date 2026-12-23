@@ -33,55 +33,44 @@ export function drape(m:Measures,fabric:number){
   let shade=0
   if(part==='Pleats'){
     const a=limit((u-.4)/.395,0,1)
-    const fan=(a-.5)*(.61+.56*v)*width
-    const lean=-.125+fan+.05*sin(4*v)*v+.04*sin(4.8*v+hip)*v*sway
-    const press=2.1+stiff*1.2
-    const wave=tau*(a*foldCount+.044*sin(5*v+hip)+.036*sin(a*14+v*4)+.09*a*v)
-    const ridge=Math.tanh(press*sin(wave)*.62)
-    const turn=cos(wave)
-    const depth=(.009+.017*v)*(.81+.39*stiff)*(1+.18*sin(a*25+v*3))
-    const original=tau*(a*7+.035*sin(6*v)+.2)
-    const oldAngle=-.125+(a-.5)*(.61+.56*v)+.05*sin(4*v)*v+.016*cos(original)
-    // Remove the reference blade before forming a new pressed fold. At the
-    // waistband the underfold doubles back, then opens under its own weight.
-    const base=z/cos(oldAngle)-(.008+.013*v)*(sin(original)+.19*sin(2*original+.4))
-    const angle=lean+turn*(.65+.5*v)*width/foldCount*(.24-.097*v)
-    const blade=depth*(.45+.72*ridge+.5*turn+.11*sin(wave*2+.3))
-    x=(base+.042+.014*v+blade)*sin(angle)
-    z=(base+.005+blade+.009*lift*v*v)*cos(angle)
-    y+=v**4*(.005*turn-.008*sin(a*4+.8)+.004*sin(a*13))+.005*turn*(1-v)**5
-    shade=.29*(1-ridge)*.5+.13*max(0,-turn)
+    // Accordion blades have a long exposed face and a short return.
+    // The pleat packet spreads towards the hem but stays pinned at the navel.
+    const old=.061+(a-.5)*(.49+.83*v)+.012*cos(tau*a*7)
+    const foundation=z/cos(old)-(.008+.013*v)*sin(tau*a*7)
+    const fall=ramp(.06,.9,v)
+    const phi=tau*(a*foldCount+.023*sin(6*v+a*11)*v+.081*sin(a*3)*fall)
+    const roll=Math.tanh(2.6*sin(phi))
+    const arc=.06+(a-.5)*(.48+.81*fall)*width-.134*fall+.032*sin(v*5)*ease
+    const sweep=arc+(.50+.83*fall)/foldCount*(.24*sin(phi)+.045*sin(2*phi))
+    const liftEdge=(.009+.014*fall)*(.78+.37*stiff)*(1+.14*sin(a*21))
+    const ridge=liftEdge*(.74-.60*cos(phi)+.21*roll)
+    x=(foundation+.04+ridge)*sin(sweep)
+    const turnback=1-ramp(0,.045,min(a,1-a))
+    z=(foundation+.002+ridge)*cos(sweep)-turnback*(.024+.033*fall+ridge*.85)
+    y+=v**4*(.004*sin(phi)-.006*sin(a*4+.8)+.002*sin(a*13))
+    shade=.18*(1+cos(phi))+.07*(1-roll)+turnback*.18
   }
   if(part==='Wrap'){
     const t=((u-.46)/1.54-.5)*tau
-    const unlock=ramp(.07,.89,v)
-    const inside=1-ramp(.34,.95,Math.abs(t))
-    const phase=t*ribs+1.5*sin(t*3+.7)+sway*(2.55*v-.67*sin(5*v+t*4))+.83*(hip-1)
-    const crease=sin(phase)+.37*sin(2*phase+.66)+.26*cos(t*(ribs+6)+2.7*v)
-    const tug=exp(-(((v-.21)/.21)**2))*(.55+.45*cos(t*3))
-    const pull=sin(51*v-3.4*cos(t+.4)+hip*2)
-    const amp=(.004+.016*unlock)*(.8+.42*stiff)
-    const d=(1-.82*inside)*(amp*crease+tug*.0056*pull*(1.25-.47*stiff)+.005*sin(6*t+5*v)*v)
-    x=x*(1+(spread-1)*unlock)+d*sin(t)
-    z=z*(1+(spread-1)*unlock*(1-inside))+d*cos(t)-.006*inside
-    y+=.007*unlock*v*v*crease+.006*lift*unlock*cos(7*t)-.004*weight*v
-    // Keep hip gathers outside the curved back of the wooden form.
-    if(y>.68&&y<1.02){
-      const hipArc=ramp(.03,.17,v)*(1-ramp(.32,.43,v))
-      const centre=-.010*exp(-(((y-.826)/.1)**2))
-      const r=Math.hypot(x/(.142+.048*hipArc),(z-centre)/(.107+.032*hipArc))
-      const out=1+max(0,1/r-1)
-      x*=out;z=(z-centre)*out+centre
-    }
-    shade=(1-.8*inside)*(.18*max(0,-crease)+.08*tug*max(0,-pull))
+    const base=ramp(.29,.93,v)
+    const front=1-ramp(.25,.92,Math.abs(t))
+    const phase=t*(ribs-4)+1.16*sin(t*3+.7)+sway*(2.35*v-.51*sin(4*v+t*4))+.84*(hip-1)
+    const crease=sin(phase)+.31*sin(2*phase+.66)+.37*cos(t*6+1.7*v)
+    const bias=sin(36*v-5.6*sin(.92*Math.abs(t))-.81*hip)
+    const gather=exp(-(((v-.21-.070*sin(Math.abs(t)))/.166)**2))
+    const d=(1-.95*front)*((.001+.009*base)*(.73+.41*stiff)*crease+.0054*bias*gather+.006*sin(5*t-6*v)*base)
+    x=x*(1+(spread-1)*base)+d*sin(t)
+    z=z*(1+(spread-1)*base*(1-front))+d*cos(t)-.003*front
+    y+=.004*base*crease+.004*lift*base*cos(7*t)-.003*weight*v
+    shade=(1-.74*front)*(.11*max(0,-crease)+.14*gather*max(0,-bias))
   }
   if(part==='Sash'){
     const along=(1.67-u)/1.16
     const free=ramp(.32,.5,along)*(1-ramp(.73,.97,along))
     const fold=tau*(v*(3.5+1.7*(1-stiff))+.11*sin(7*along)+tension*.33)
     const flute=sin(fold)+.28*sin(2*fold+.4)
-    const scoop=(.029+.015*weight-.025*tension)*free
-    const billow=free*(.013+.01*lift+.008*flute-.007*tension)
+    const scoop=(.017+.011*weight-.018*tension)*free
+    const billow=free*(.005+.007*lift+.004*flute-.007*tension)
     x-=billow*(1-ramp(.45,.67,along))
     z+=billow*ramp(.38,.6,along)+.005*free*cos(v*10)
     y-=scoop*(.22+.87*v*v)+.005*free*sin(fold)
@@ -92,9 +81,9 @@ export function drape(m:Measures,fabric:number){
     const open=ramp(0,.95,t)
     const phase=tau*(v*(3.5+2.2*(1-stiff))+.23*t+.11*sin(5*t+v*3))
     const fluting=sin(phase)+.32*cos(2*phase+.85)
-    const air=lift*.074+.023*(1-weight)
-    x+=open*((v-.5)*(.18*lift+.056*ease-.026*weight)+.024*sin(t*7+ease)+.033*lift)
-    z+=ramp(.06,.58,t)*(.019*fluting+.012*sin(v*10+t*4))-air*open
+    const air=lift*.031+.009*(1-weight)
+    x+=open*((v-.5)*(.09*lift+.056*ease-.036*weight)+.010*sin(t*7+ease)+.016*lift)
+    z+=ramp(.06,.58,t)*(.009*fluting+.006*sin(v*10+t*4))-air*open
     y+=open*(.016*sin(6*v+hip)+.009*cos(phase)*t)
     shade=.16*open*max(0,-fluting)
   }

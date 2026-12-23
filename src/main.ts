@@ -38,7 +38,7 @@ function controls(z:number,spin:boolean){
  $('#zoom').textContent=Math.round(z*100)+'%'
  $('[data-act=spin]').setAttribute('aria-pressed',String(spin))
  $<HTMLButtonElement>('[data-act=minus]').disabled=z<=.6
- $<HTMLButtonElement>('[data-act=plus]').disabled=z>=5
+ $<HTMLButtonElement>('[data-act=plus]').disabled=z>=12
 }
 function fallback(){
  if(failed){const el=$('#static');el.innerHTML=''
