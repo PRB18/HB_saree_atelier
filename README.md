@@ -38,7 +38,7 @@ Keep the site in a stable location. Local file storage can vary between browsers
 
 The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a fitted high-collar blouse and one continuous sheet of cloth. The Blender simulation is frozen at export. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
 
-The rectangular UV chart has its pallu at U = 0. Its four sides are constrained to a 5.50 × 1.15 m material domain. The grid is relaxed against measured edge lengths and checked for flipped cells. Local compression remains, especially at the shoulder and in the train. Motif scale still needs visual validation after clay approval. This branch is for local shape review.
+The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The Blender and GLB assets contain plain clay only. The separate 50 mm checker is a temporary diagnostic. Local compression remains in the gathered fabric. This branch is for local shape review.
 
 ## Development
 
@@ -87,4 +87,28 @@ node tools/board.cjs Atelier/review
 ```
 
 The study uses a pre-folded initial condition, gravity, collision and pinning. The finishing step adjusts the tuck, shoulder returns and hem directly on the same grid. Reimporting the compressed export verifies UV bounds, excludes textures and animations, and checks intersections on the triangulated mesh. Review the five frames before copying the new GLB to `assets/atelier-clay.glb`.
+
+### Heavy handloom clay review
+
+Start with the previous study in `qa-output/Atelier/Clay.blend`. Keep the solver output folders separate from the original. Use Blender 5.3.1 for the cloth solve and system Python with NumPy and SciPy for the two numerical steps. Use the same project root as above.
+
+```sh
+blender -b qa-output/Atelier/Clay.blend -t 10 --python-exit-code 1 -P tools/resim_upper.py -- heavy01 20
+blender -b qa-output/Atelier/Clay.blend --python-exit-code 1 -P tools/finish_upper.py -- fall12 heavy01 20
+blender -b qa-output/fall12/Clay.blend --python-exit-code 1 -P tools/uv_stage.py -- LoomE
+python tools/silk_faces.py LoomE
+python tools/metric_uv.py LoomE 50
+blender -b qa-output/fall12/Clay.blend --python-exit-code 1 -P tools/assemble_clay.py -- HBFall LoomE
+blender -b qa-output/HBFall/Clay.blend --python-exit-code 1 -P tools/inspect_clay.py
+blender -b qa-output/HBFall/Clay.blend --python-exit-code 1 -P tools/measure_silk.py -- FallAudit
+blender -b qa-output/HBFall/Clay.blend --python-exit-code 1 -P tools/export_clay.py
+blender -b qa-output/HBFall/Clay.blend --python-exit-code 1 -P tools/render_clay.py -- HBFall 1240
+blender -b qa-output/HBFall/Clay.blend --python-exit-code 1 -P tools/checker_review.py -- HBFall 1240
+node tools/board.cjs HBFall/review
+node tools/board.cjs HBFall/review checker
+```
+
+The 840 g whole-saree mass is a working estimate for a heavy silk. A [Kanchipuram handloom listing](https://sriharidevsilks.com/en-us/products/shs11219-kanchipuram-pure-handloom-silk-sari) quotes 950 g with an attached 80 cm blouse piece. We distribute the estimate across the original vertices. The selected solve uses gravity of 9.81 m/s², 15 quality steps, seven collision steps, self-contact and angular bending stiffness of 0.0015. These parameters are artistic approximations. The final pose transfers solver motion to the pre-pleated surface and corrects contact under the shoulder tack. The front fan and the section on the floor retain their original control points. The final blouse includes further cuff and sleeve-seam finishing.
+
+The stretch check divides the 3D length of each unique edge on the triangulated centre surface by its UV length in metres. It counts each edge once and omits the reverse and rim. A value below 1 means compression. The constrained numerical pass follows Blender's stretch minimizer and rejects flipped triangles. The UV solve uses the centre surface after thickening, and both sides share the same chart. The upper and lower bounds of the whole rectangular chart do not guarantee uniform local scale.
 

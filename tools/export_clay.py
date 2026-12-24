@@ -13,13 +13,14 @@ bpy.context.view_layer.objects.active=bpy.data.objects['Saree']
 # Resolve the same diagonal on both sides of each curved quad, before
 # adding the reverse. Otherwise glTF triangulation can cross the lining.
 saree=bpy.data.objects['Saree']
-tri=saree.modifiers.new('Paired front/reverse triangles','TRIANGULATE')
-saree.modifiers.move(len(saree.modifiers)-1,len(saree.modifiers)-2)
+if any(m.type=='SOLIDIFY' for m in saree.modifiers):
+ tri=saree.modifiers.new('Paired front/reverse triangles','TRIANGULATE')
+ saree.modifiers.move(len(saree.modifiers)-1,len(saree.modifiers)-2)
 bpy.ops.object.convert(target='MESH')
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',use_selection=True,export_apply=True,
  export_animations=False,export_yup=True,export_texcoords=True,export_normals=True,
  export_draco_mesh_compression_enable=True,export_draco_mesh_compression_level=7,
- export_draco_position_quantization=20,export_draco_texcoord_quantization=15)
+ export_draco_position_quantization=20,export_draco_texcoord_quantization=20)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(out))
 meshes=[ob for ob in bpy.context.scene.objects if ob.type=='MESH']
