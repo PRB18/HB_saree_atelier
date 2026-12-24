@@ -7,8 +7,8 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 ## Running a consultation
 
 1. Select a fabric, colour, motif, border width and zari finish. The plus sign beside the colour palette opens the system colour picker. Drag the model to inspect the other side. Use the controls to zoom, rotate continuously, pause motion, or expand.
-2. Open Measurements and choose centimetres or inches. Enter all eight body and blouse measurements and confirm the two saree dimensions. The default cloth is 550 × 114 cm excluding the blouse piece. Scroll down for client contact details, occasion and notes. For a demonstration, choose **Use sample measurements**. Replace sample values with the client's actual measurements before saving a real consultation.
-3. Open Fitting. Return to Design to compare colours and embellishments directly on the measured form or switch back to floating fabric. The plus sign in the top right starts a new consultation.
+2. Choose **Details** to record blouse and sleeve lengths, then saree length and width in centimetres or inches. The reference cloth is 550 × 115 cm. Client information is optional.
+3. Open **Fitting** to rotate the fixed clay form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
 4. Use Print / PDF on the fitting page for a sheet with the front view, choices, measurements and client notes. If the print dialog includes browser headers and footers, turn them off to omit the local file path. Long notes can flow onto a second sheet.
 
 Keyboard controls when the preview has focus are Left and Right to rotate, + and − to zoom, Space for continuous rotation, and Home to reset. Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
@@ -17,7 +17,7 @@ Keyboard controls when the preview has focus are Left and Right to rotate, + and
 
 Select **Browse all 20 motifs** in Design to explore the collection. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
 
-Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. The zoom buttons go up to 500%. Full view returns to normal rotation. With measurements filled in, select **On form** to compare fabrics and motifs without leaving the design screen.
+Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. The zoom buttons go up to 500%. Full view returns to normal rotation. Select **On form** to check the clay silhouette without leaving the design screen.
 
 ### Research behind the collection
 
@@ -36,9 +36,9 @@ Keep the site in a stable location. Local file storage can vary between browsers
 
 ## Scope of the 3D preview
 
-The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The modeled Nivi drape uses a fitted blouse, folded front pleats, a hip wrap, a shoulder drape and a hanging pallu. Changes to the body measurements deform the garment and form together. The fold model uses the width and remaining length after wrapping to adjust the number and depth of pleats, hip tension, hem spread and pallu fall. Each of the four material profiles has its own stiffness, weight, lift and fold spacing. The transition between shapes is eased unless the browser requests reduced motion. Blank or out-of-range dimensions use reference values during editing. The fitting step requires valid dimensions.
+The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a fitted high-collar blouse and one continuous sheet of cloth. The Blender simulation is frozen at export. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
 
-This is a visual estimate based on measured proportions and a predefined drape. It does not simulate fabric collisions, gravity, bespoke tailoring tolerances, posture or precise body shape. Unusual combinations of measurements can cause local gaps or overlaps. Verify body fit, pleats, lengths and colour in person.
+The rectangular UV chart has its pallu at U = 0. Its four sides are constrained to a 5.50 × 1.15 m material domain. The grid is relaxed against measured edge lengths and checked for flipped cells. Local compression remains, especially at the shoulder and in the train. Motif scale still needs visual validation after clay approval. This branch is for local shape review.
 
 ## Development
 
@@ -55,8 +55,8 @@ The optional local server listens on 127.0.0.1 port 4173. It serves the site at 
 
 - `src/domain.ts` contains the options, measurement definitions, conversions and validation rules.
 - `src/main.ts` handles navigation, form entry, browser storage, JSON and printing.
-- `src/view.ts` loads the GLBs in Three.js, generates shader materials, adapts the dress form to measurements, and handles camera movement and wind.
-- `src/drape.ts` controls the fabric-specific deformation of the Blender surfaces.
+- `src/view.ts` loads the GLBs in Three.js, generates shader materials, loads the fixed clay form, and handles camera movement and wind.
+- `src/drape.ts` centres the fixed model without changing vertices.
 - `src/editor.ts` implements the drawing tile and local library.
 - `src/weave.ts` draws the swatches and repeating pattern textures procedurally.
 - `src/index.html` and `src/app.css` provide the layout. Use the built HTML for viewing.
@@ -69,14 +69,22 @@ Push reviewed changes to main to trigger the connected Vercel build. The build u
 
 ## Blender source
 
-`assets/Atelier.blend` includes both meshes in separate collections, base materials, lighting and a camera. Open this file in Blender for direct editing. Dynamic patterns and wind are applied by the site at runtime. Preserve mesh names, local origins, scale, UVs and the Shade colour attribute when exporting custom geometry. The floating collection is offset for inspection in the scene. Restore its objects to X = 0 before exporting that collection.
+The floating model remains in `assets/silk.glb`. The old `tools/loom.py`, `assets/Atelier.blend` and `assets/fitting.glb` are legacy files. The fitting uses `assets/atelier-clay.glb`. The build embeds the Three.js Draco decoder for offline use.
 
-To regenerate the scene and both GLB files from the procedural source, back up any direct Blender edits first. The following command overwrites the three generated assets. Tested with Blender 5.3.1.
+[MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb/) is a build-time tool only. The anatomical base, morph targets and game rig are from the [CC0 core](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). No external asset packs were used. Verify the extension archive SHA-256 against `c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad`. Extract the extension contents under `qa-output/mpfb/` so that the manifest is directly inside it. Create the `qa-output/anatomy` directory.
+
+Reproduce in Blender 5.3.1 from the project root. Use fresh output directories for new studies. Blender Cloth results can vary slightly between runs.
 
 ```sh
-blender --background --factory-startup --python-exit-code 1 --python tools/loom.py
-npm run build
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/anatomy.py -- anatomy
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/study.py -- silk03 22 500
+blender -b qa-output/silk03/Clay.blend --python-exit-code 1 -P tools/settle.py -- form10
+blender -b qa-output/form10/Clay.blend --python-exit-code 1 -P tools/relax_uv.py -- Atelier
+blender -b qa-output/Atelier/Clay.blend --python-exit-code 1 -P tools/inspect_clay.py
+blender -b qa-output/Atelier/Clay.blend --python-exit-code 1 -P tools/render_clay.py -- Atelier 1220
+blender -b qa-output/Atelier/Clay.blend --python-exit-code 1 -P tools/export_clay.py
+node tools/board.cjs Atelier/review
 ```
 
-The generator reimports the GLBs into an empty scene and checks their UV layers. Keep both GLBs in the assets folder for subsequent HTML builds.
+The study uses a pre-folded initial condition, gravity, collision and pinning. The finishing step adjusts the tuck, shoulder returns and hem directly on the same grid. Reimporting the compressed export verifies UV bounds, excludes textures and animations, and checks intersections on the triangulated mesh. Review the five frames before copying the new GLB to `assets/atelier-clay.glb`.
 

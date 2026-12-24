@@ -1,5 +1,5 @@
 import {editMotif,thumbnail} from './editor'
-import {fabrics,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,sample,selected,type Brief,type Dim,type Design} from './domain'
+import {fabrics,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
 import {printTile,tile,swatch,canvas} from './weave'
 import {viewer} from './view'
 
@@ -67,7 +67,7 @@ function refresh(){
  else view?.update(b,form)
 }
 function nav(){
- $('nav').innerHTML=['Design','Measurements','Fitting'].map((t,i)=>'<button data-step="'+i+'" class="'+(step===i?'active':step>i?'done':'')+'" '+(i===step?'aria-current="step"':'')+'><b>'+(step>i?icon('check'):i+1)+'</b>'+t+'</button>').join('<i></i>')
+ $('nav').innerHTML=['Design','Details','Fitting'].map((t,i)=>'<button data-step="'+i+'" class="'+(step===i?'active':step>i?'done':'')+'" '+(i===step?'aria-current="step"':'')+'><b>'+(step>i?icon('check'):i+1)+'</b>'+t+'</button>').join('<i></i>')
 }
 function options(key:keyof Design,names:readonly string[],type:string){
  return '<div class="'+type+'" role="group" aria-label="'+key+'">'+names.map((name,i)=>'<button data-key="'+key+'" data-val="'+i+'" aria-pressed="'+(b.design[key]===i)+'">'+(key==='fabric'?'<span><img alt="" src="'+samples[i]+'"></span>':key==='motif'?'<span><canvas width="160" height="160"></canvas></span>':'')+name+'</button>').join('')+'</div>'
@@ -120,13 +120,12 @@ function inputs(start:number,end:number){
  return '<div class="form">'+fields.slice(start,end).map(([k,name,,,,help])=>'<label>'+name+'<span class="entry"><input type="number" step="any" inputmode="decimal" required aria-label="'+name+'" aria-describedby="help-'+k+'" data-dim="'+k+'" value="'+display(b.dims[k],b.unit)+'" placeholder="—"><b>'+b.unit+'</b></span><em id="help-'+k+'">'+help+'</em></label>').join('')+'</div>'
 }
 function measures(){
- panel.innerHTML='<h1>Measurements</h1><p class="sub">The dress form adjusts as you type. Blank fields use sample proportions for the preview.</p>'+
- (!fields.slice(0,8).some(([k])=>b.dims[k]!==undefined)?'<button style="margin-top:10px" class="link" data-act="sample">Use sample measurements</button>':'')+
- '<div class="field row"><span class="label">Body measurements</span><div class="unit segment">'+['cm','in'].map(u=>'<button data-unit="'+u+'" aria-pressed="'+(b.unit===u)+'">'+u+'</button>').join('')+'</div></div>'+
- inputs(0,8)+'<div class="field label">Saree dimensions</div>'+inputs(8,10)+
+ panel.innerHTML='<h1>Garment details</h1><p class="sub">The preview uses a fixed display form. Record blouse and saree dimensions for the atelier.</p>'+
+ '<div class="field row"><span class="label">Blouse</span><div class="unit segment">'+['cm','in'].map(u=>'<button data-unit="'+u+'" aria-pressed="'+(b.unit===u)+'">'+u+'</button>').join('')+'</div></div>'+
+ inputs(0,2)+'<div class="field label">Saree dimensions</div>'+inputs(2,4)+
  '<div class="field row"><span class="label">Client details</span><span class="hair">Optional</span></div>'+
  '<div class="form">'+(['name','contact','occasion','notes'] as const).map((k,i)=>'<label class="'+(i>1?'wide':'')+'">'+['Name','Phone or email','Occasion','Design & fitting notes'][i]+(k==='notes'?'<textarea maxlength="1500" data-person="notes">'+safe(b.notes)+'</textarea>':'<input autocomplete="off" maxlength="120" data-person="'+k+'" value="'+safe(b[k])+'">')+'</label>').join('')+'</div>'+
- '<div class="row field">'+(fields.slice(0,8).some(([k])=>b.dims[k]!==undefined)?'<button class="link" data-act="sample">Use sample measurements</button>':'')+'<button data-act="clear" class="link">Clear sizes</button></div><p class="sub">Client details stay on this device. Save only with permission.</p>'
+ '<p class="sub">Client details stay on this device. Save only with permission.</p>'
  if(invalid)validate(false)
 }
 function validate(scroll:boolean){
@@ -136,7 +135,7 @@ function validate(scroll:boolean){
   const e=$('[data-dim="'+k+'"]');e.setAttribute('aria-invalid',String(!!err[k]))
   $('#help-'+k).classList.toggle('err',!!err[k]);$('#help-'+k).textContent=err[k]||help
  }
- if(Object.keys(err).length&&scroll){const first=$('[aria-invalid=true]');first.focus({preventScroll:true});first.scrollIntoView({block:'center'});toast('Check the highlighted measurements.')}
+ if(Object.keys(err).length&&scroll){const first=$('[aria-invalid=true]');first.focus({preventScroll:true});first.scrollIntoView({block:'center'});toast('Check the highlighted dimensions.')}
  return !Object.keys(err).length
 }
 const line=(k:string,v:string)=>'<div class="listline"><span>'+k+'</span><strong>'+safe(v)+'</strong></div>'
@@ -147,9 +146,9 @@ function brief(forPaper=false){
 const sizes=()=>fields.map(([k,name])=>line(name,display(b.dims[k],b.unit)+' '+b.unit)).join('')
 function review(){
  panel.innerHTML='<h1>Virtual fitting</h1><p class="sub">'+(b.name?safe(b.name)+' · ':'')+'Nivi drape</p><div class="fit-summary">'+brief()+'</div>'+
- '<details class="field"><summary>Measurements<span class="hair">'+b.unit+'</span>'+icon('down')+'</summary>'+sizes()+'</details>'+
- '<p class="note">This 360° dress form estimates proportion and drape. Confirm fit, pleats and final lengths in person.</p>'+
- '<div class="row field"><button data-step="0" class="link">Edit design</button><button data-step="1" class="link">Edit measurements</button></div>'+
+ '<details class="field"><summary>Garment details<span class="hair">'+b.unit+'</span>'+icon('down')+'</summary>'+sizes()+'</details>'+
+ '<p class="note">This fixed form shows the drape in grey clay. Your design and garment details are recorded separately.</p>'+
+ '<div class="row field"><button data-step="0" class="link">Edit design</button><button data-step="1" class="link">Edit details</button></div>'+
  '<button data-act="export" class="link field">'+icon('download')+'Download consultation file</button>'
 }
 function render(){
@@ -159,7 +158,7 @@ function render(){
  if(step===2)review()
  $('footer').innerHTML=step===2?'<button class="ghost" data-act="print">'+icon('print')+'Print / PDF</button><button class="primary" data-act="save">'+icon('bookmark')+'Save design</button>':
  (step===1?'<button class="ghost" data-step="0" aria-label="Back to design">'+icon('back')+'</button>':'')+
- '<button class="primary" data-step="'+(step+1)+'">'+(step?'View 360° fitting':'Continue to measurements')+icon('arrow')+'</button>'
+ '<button class="primary" data-step="'+(step+1)+'">'+(step?'View 360° fitting':'Continue to details')+icon('arrow')+'</button>'
  refresh()
 }
 function go(i:number){
@@ -220,7 +219,7 @@ function ask(title:string,msg:string,label:string,accept:()=>void){
  pending=accept;dialog(title,'<p>'+safe(msg)+'</p>'+buttons('accept',label))
 }
 function replace(next:Brief,k=''){
- const open=()=>{modal.close();b=next;id=k;dirty=false;onForm=false;go(!Object.keys(errors(b)).length?2:0)}
+ const open=()=>{modal.close();b={...next,dims:garmentValues(next.dims)};id=k;dirty=false;onForm=false;go(!Object.keys(errors(b)).length?2:0)}
  if(dirty)ask('Replace current design?','Any unsaved changes to this consultation will be lost.','Continue',open)
  else open()
 }
@@ -237,7 +236,7 @@ function importFile(){
    if(json.format!=='HB-1'||!d.dims||Array.isArray(d.dims)||typeof d.dims!=='object'||typeof d.design.colour!=='string'||!['cm','in'].includes(d.unit)||![d.name,d.contact,d.occasion,d.notes].every(s=>typeof s==='string'&&s.length<=1500)||!/^#[a-f0-9]{6}$/i.test(d.design.colour))throw Error()
    for(const k of ['fabric','motif','zari','border'] as const)if(!Number.isInteger(d.design[k])||d.design[k]<0||d.design[k]>(k==='border'?2:k==='motif'?motifs.length-1:3))throw Error()
    if(d.design.art!==undefined&&!validArt(d.design.art))throw Error()
-   for(const [k,v] of Object.entries(d.dims))if(!fields.some(f=>f[0]===k)||!Number.isFinite(v))throw Error()
+   for(const v of Object.values(d.dims))if(!Number.isFinite(v))throw Error()
    replace(d)
   }catch{toast('Choose a valid HB consultation file.');modal.close()}
  };input.click()
@@ -245,7 +244,7 @@ function importFile(){
 function printSheet(){
  const paper=$('#paper')
  paper.innerHTML='<h1>HB · Saree Atelier</h1><p>Consultation sheet &nbsp; / &nbsp; '+new Date().toLocaleDateString()+'</p>'+(view&&!failed?'<img alt="Fitting" src="'+view.shot()+'">':'')+
- '<div class="paper-data">'+(b.name?line('Client',b.name):'')+(b.contact?line('Contact',b.contact):'')+(b.occasion?line('Occasion',b.occasion):'')+brief(true)+sizes()+'</div><p class="paper-notes">'+safe(b.notes)+'</p><p>Approximate Nivi drape. Confirm the fit in person. All measurements in '+b.unit+'.</p>'
+ '<div class="paper-data">'+(b.name?line('Client',b.name):'')+(b.contact?line('Contact',b.contact):'')+(b.occasion?line('Occasion',b.occasion):'')+brief(true)+sizes()+'</div><p class="paper-notes">'+safe(b.notes)+'</p><p>Fixed display form. Confirm fit in person. Garment dimensions in '+b.unit+'.</p>'
  const img=paper.querySelector('img');if(img)img.decode().then(()=>window.print(),()=>{img.remove();window.print()});else window.print()
 }
 window.addEventListener('afterprint',()=>$('#paper').replaceChildren())
@@ -304,11 +303,6 @@ document.addEventListener('click',ev=>{
   }
   case 'export':download();break
   case 'import':importFile();break
-  case 'clear':case 'sample':{
-    const change=()=>{$('#toast').hidden=true;b.dims=act==='clear'?{}:{...sample};invalid=false;dirty=true;measures();refresh();$('#scroll').scrollTop=0;window.scrollTo(0,0)}
-    if(fields.some(([k])=>b.dims[k]!==undefined&&b.dims[k]!==empty().dims[k]))ask('Replace measurements?','The current sizes will be replaced.','Continue',change);else change()
-    break
-  }
   default:if(act)view?.action(act)
  }
 })

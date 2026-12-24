@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {empty,fields,sample,display,toCm,previewDims,errors,selected,colourName} from '../src/domain.ts'
+import {empty,fields,garmentDefaults as sample,garmentValues,display,toCm,previewDims,errors,selected,colourName} from '../src/domain.ts'
 
 test('A blank consultation shows defaults without saving sample body sizes',()=>{
  const b=empty()
  assert.deepEqual(previewDims(b),sample)
- assert.equal(Object.keys(errors(b)).length,8)
- assert.deepEqual(b.dims,{length:550,width:114})
+ assert.equal(Object.keys(errors(b)).length,0)
+ assert.deepEqual(b.dims,{length:550,width:115,blouse:32,sleeve:52})
  b.design.fabric=3
  assert.equal(empty().design.fabric,0)
 })
@@ -33,12 +33,10 @@ test('Dimensional limits prevent missing and implausible inputs from reaching fi
   }
  }
 })
-test('Cross-checks catch inconsistent height, drop, waist and cloth width',()=>{
- const check=(dims,key)=>assert.ok(errors({...empty(),dims:{...sample,...dims}})[key])
- check({drop:105,width:98},'width')
- check({height:130,drop:110},'drop')
- check({waist:145,hip:98},'waist')
- check({waist:120,bust:66},'bust')
+test('Older consultations retain garment fields only',()=>{
+ const legacy={height:178,waist:64,hip:92,bust:91,sleeve:41,length:580}
+ assert.deepEqual(garmentValues(legacy),{...sample,sleeve:41,length:580})
+ assert.deepEqual(previewDims({...empty(),dims:legacy}),garmentValues(legacy))
 })
 test('Summary reflects selected colours, motif and finishing',()=>{
  const d=empty().design
@@ -46,25 +44,18 @@ test('Summary reflects selected colours, motif and finishing',()=>{
  assert.equal(colourName('#eebbaa'),'#EEBBAA')
  assert.deepEqual(selected({...d,fabric:2,motif:2,border:0,zari:1}),['Chanderi','Peacock teal','Lotus','Fine border','Silver zari'])
 })
-import {drape} from '../src/drape.ts'
+import {placeForm} from '../src/drape.ts'
+import {Group,Mesh,BoxGeometry} from 'three'
 import {motifs,validArt,fresh,motifName} from '../src/domain.ts'
 
-test('Drape reacts to weight, stiffness, hip ease and remaining cloth',()=>{
- const variants=[0,1,2,3].map(f=>drape(sample,f))
- for(const part of ['Wrap','Pleats','Sash','Train']){
-   const p=variants.map(d=>d.fold(part,part==='Train'?.14:.59,.62,.1,.84,.16))
-   assert.equal(new Set(p.map(v=>JSON.stringify(v))).size,4,part)
- }
- const long=drape({...sample,length:680},0),short=drape({...sample,length:470,hip:120},0)
- assert.ok(long.foldCount>short.foldCount)
- assert.ok(long.trainLength>short.trainLength)
- assert.notDeepEqual(drape({...sample,hip:112},1).fold('Wrap',1,.2,.1,.82,.14),variants[1].fold('Wrap',1,.2,.1,.82,.14))
-})
-test('Hanging trim stays anchored to the moving train',()=>{
- for(let i=0;i<4;i++){
-  const rig=drape(sample,i)
-  assert.deepEqual(rig.fold('Train',0,.52,.13,.5,-.22),rig.fold('Tassels',.5,.52,.13,.5,-.22))
- }
+test('Fitting only centers the parent without altering vertices or scale',()=>{
+ const form=new Group(),m=new Mesh(new BoxGeometry(.4,1.5,.35))
+ m.position.y=.75; form.add(m)
+ const coords=m.geometry.attributes.position.array.slice()
+ assert.equal(placeForm(form),1.5)
+ assert.equal(form.position.y,-.75)
+ assert.deepEqual(m.geometry.attributes.position.array,coords)
+ assert.deepEqual(form.scale.toArray(),[1,1,1])
 })
 test('Custom artwork supports every preset and rejects malformed drawing data',()=>{
  const d=empty().design

@@ -17,7 +17,7 @@ const {chromium}=require('playwright'),fs=require('fs'),{pathToFileURL}=require(
  const modern=await page.locator('#preset').count()
  const save=(file,val)=>fs.writeFileSync(base+'/'+file+'.png',Buffer.from(val.split(',')[1],'base64'))
  for(const [i,mode] of ['air','form'].entries()){
-  if(i){await click('nav [data-step="1"]');await click('[data-act=sample]')
+  if(i){await click('nav [data-step="1"]')
     for(const [k,v] of Object.entries(JSON.parse(dims)))await page.fill('[data-dim="'+k+'"]',String(v))}
   const capture=async (key,slot)=>{
    const png=await page.evaluate(async ({i,slot})=>{
