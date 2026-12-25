@@ -1,6 +1,7 @@
+import {swingShader} from './suspension'
 // Contact is a second glTF channel. X holds local ambient visibility.
 // Y packs the side of the sheet and the artist-defined release weight.
-export const grainVertex=`
+export const grainVertex=swingShader+`
 attribute vec2 contact;
 varying vec2 hbMetres;
 varying float hbAO,hbReverse;
@@ -15,19 +16,11 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  #if defined(HB_FLIGHT) || defined(HB_SAREE)
   hbMetres*=vec2(5.5,1.15);
  #endif
- #if defined(HB_FLIGHT) || defined(HB_FRINGE) || defined(HB_SAREE) || defined(HB_TRAIN)
+ #if defined(HB_FLIGHT) || defined(HB_FRINGE)
+  offset=suspensionOffset(p,n);
+ #elif defined(HB_SAREE) || defined(HB_TRAIN)
   if(freePart<.0001)return;
   float t=silkTime;
-  // Directional derivatives of the displacement bend the normal with the silk.
-  #if defined(HB_FLIGHT) || defined(HB_FRINGE)
-   vec3 k1=vec3(2.56,0.,0.)+vec3(0.,1.95,0.);
-   vec3 k2=vec3(5.7,-2.9,0.);
-   vec3 k3=vec3(-1.7,1.1,0.);
-   vec3 dir=vec3(.045,.35,1.);
-   float scale=.067;
-   float pull=dragLag.x*.26*p.x+dragLag.y*.54*p.y;
-   vec3 torque=vec3(dragLag.x*.26,dragLag.y*.54,0.);
-  #else
    vec3 k1=vec3(15.4,6.8,2.8);
    vec3 k2=vec3(-21.6,9.2,6.);
    vec3 k3=vec3(7.,-5.3,4.5);
@@ -35,7 +28,6 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
    float scale=.010;
    float pull=dragLag.x*.043+dragLag.y*.019;
    vec3 torque=vec3(0.);
-  #endif
   float a=dot(p,k1)-t*1.26+.27*sin(.63*t);
   float b=dot(p,k2)-t*1.73;
   float c=dot(p,k3)+t*.75;
@@ -45,9 +37,6 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
   vec3 grad=scale*envelope*(.62*cos(a)*k1+.23*cos(b)*k2+.46*cos(c)*k3);
   offset=dir*amp*(d+pull);
   n=normalize(n-amp*dot(n,dir)*(grad+torque));
-  #ifdef HB_FRINGE
-   offset.y+=uv.x*(.009*sin(4.*t+uv.y*7.)+.07*dragLag.y);
-  #endif
   #ifdef HB_TRAIN
    offset.x+=uv.x*(.0018*sin(2.*t+uv.y*6.)+.009*dragLag.x);
   #endif
@@ -97,6 +86,21 @@ void surface(inout vec4 dye){
   float ribs=stripBand(p.x,.008,.031,fw)+stripBand(p.x,.764,.785,fw);
   float grain=.5+.5*cos(p.x*355.)*cos(p.y*352.)*(1.-smoothstep(.003,.009,fwidth(p.y)));
   endPanel.b=clamp(mix(.41+.22*grain+.42*ribs,.098+.91*endPanel.b,field),0.,1.);
+  #ifdef HB_FLIGHT
+   // Register a full cross-border at the knotted end, mitre into the
+   // long edges. The opposite cut has a plain silk turnback.
+   float crossPick=p.x/loom.x;
+   vec4 crossRail=texture2D(selvedge,vec2(p.y/(1.5*loom.x),crossPick));
+   crossRail.rg=crossRail.gr;
+   float cord=stripBand(crossPick,.018,.103,width)+stripBand(crossPick,.765,.865,width);
+   crossRail.b=clamp(max(.92*cord,.08+.94*crossRail.b),0.,1.);
+   vec4 panel=texture2D(brocade,vec2(3.*(p.x-loom.x)/(.738-loom.x),p.y/.306));
+   panel.b=.098+.902*panel.b;
+   endPanel=mix(endPanel,panel,stripBand(p.x,loom.x,.738,fw));
+   endPanel=mix(endPanel,crossRail,1.-smoothstep(loom.x-fw,loom.x+fw,p.x));
+   rim*=smoothstep(edge-fw,edge+fw,p.x);
+   body=mix(body,vec4(.5,.5,0.,.64),smoothstep(5.492-fw,5.492+fw,p.x));
+  #endif
   stamp=mix(mix(body,endPanel,pallu),border,rim);
   base*=1.-.28*rim-.23*pallu;
   line=1.-smoothstep(.001-fw,.0025+fw,edge);
@@ -126,7 +130,10 @@ void surface(inout vec4 dye){
   base=.80-.21*cuff;
  #elif defined(HB_SEAM)
   stamp.b=.27;base=.45;
- #elif defined(HB_FRINGE) || defined(HB_TRAIN)
+ #elif defined(HB_FRINGE)
+  stamp.b=.30+.63*stripBand(p.x,.24,.45,.018)+.24*step(.48,fract(29.*p.y));
+  base=.86;
+ #elif defined(HB_TRAIN)
   stamp.b=.15+.78*stripBand(p.x,.19,.46,.02)+.14*step(.62,fract(9.*p.y));
   base=.72;
  #endif

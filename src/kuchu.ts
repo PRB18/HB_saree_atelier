@@ -1,3 +1,4 @@
+import {hangingKnots} from './knots'
 import * as T from 'three'
 
 // Sample the actual terminal edge, including the curved return on the floor.
@@ -9,6 +10,7 @@ export function kuchu(g:T.BufferGeometry,air:boolean){
   edge.push({v:uv.getY(i),p:new T.Vector3().fromBufferAttribute(position,i),w:uv1.getY(i)})
  edge.sort((a,b)=>a.v-b.v)
  if(edge.length<2)throw Error('Pallu edge missing')
+ if(air)return hangingKnots(edge.filter((q,i)=>!i||q.v!==edge[i-1].v))
  const pos:number[]=[],tex:number[]=[],contact:number[]=[],idx:number[]=[]
  for(let i=0;i<40;i++){
   const h=(i+.5)/40
@@ -16,9 +18,9 @@ export function kuchu(g:T.BufferGeometry,air:boolean){
   const a=edge[k-1],b=edge[k]
   const t=T.MathUtils.clamp((h-a.v)/Math.max(.00001,b.v-a.v),0,1)
   const root=a.p.clone().lerp(b.p,t),release=T.MathUtils.lerp(a.w,b.w,t)
-  const length=(air?.092:.068)*(1+.06*Math.cos(7*i))
-  const down=air?new T.Vector3(-.86,-.51,.09*Math.sin(i)):new T.Vector3(.09*Math.cos(6*h),0,-1)
-  const normal=air?new T.Vector3(0,0,1):new T.Vector3(0,1,0)
+  const length= .068*(1+.06*Math.cos(7*i))
+  const down=new T.Vector3(.09*Math.cos(6*h),0,-1)
+  const normal=new T.Vector3(0,1,0)
   const transverse=down.clone().cross(normal).normalize()
   for(let thread=0;thread<6;thread++){
    const start=pos.length/3
@@ -30,11 +32,11 @@ export function kuchu(g:T.BufferGeometry,air:boolean){
     const [u,r]=rings[j]
     const axis=root.clone().addScaledVector(down,u*length)
      .addScaledVector(transverse,.0021*u*Math.sin(i*18+u*3)+(core?0:(thread-3)*.0036*(u-.34)))
-     .addScaledVector(normal,air?.003*u*Math.sin(i*5+u*4):.004*Math.sin(Math.PI*u))
+     .addScaledVector(normal,.004*Math.sin(Math.PI*u))
     for(let s=0;s<sides;s++){
      const angle=2*Math.PI*s/sides
      const v=axis.clone().addScaledVector(normal,r*Math.cos(angle)).addScaledVector(transverse,r*Math.sin(angle))
-     if(!air)v.y=Math.max(v.y,.00045)
+     v.y=Math.max(v.y,.00045)
      pos.push(v.x,v.y,v.z);tex.push(u,h+thread*.001)
      contact.push(.81+.18*u,release+(.36-release)*u)
      const l=start+s+j*sides,q=start+(s+1)%sides+j*sides

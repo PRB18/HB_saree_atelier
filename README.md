@@ -8,7 +8,7 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 
 1. Select a fabric, colour, motif, border width and zari finish. The plus sign beside the colour palette opens the system colour picker. Drag the model to inspect the other side. Use the controls to zoom, rotate continuously, pause motion, or expand.
 2. Choose **Details** to record blouse and sleeve lengths, then saree length and width in centimetres or inches. The reference cloth is 550 × 115 cm. Client information is optional.
-3. Open **Fitting** to rotate the fixed clay form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
+3. Open **Fitting** to rotate the fixed form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
 4. Use Print / PDF on the fitting page for a sheet with the front view, choices, measurements and client notes. If the print dialog includes browser headers and footers, turn them off to omit the local file path. Long notes can flow onto a second sheet.
 
 Keyboard controls when the preview has focus are Left and Right to rotate, + and − to zoom, Space for continuous rotation, and Home to reset. Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
@@ -17,7 +17,7 @@ Keyboard controls when the preview has focus are Left and Right to rotate, + and
 
 Select **Browse all 20 motifs** in Design to explore the collection. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
 
-Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. The zoom buttons go up to 500%. Full view returns to normal rotation. Select **On form** to check the clay silhouette without leaving the design screen.
+Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. The zoom buttons go up to 500%. Full view returns to normal rotation. Select **On form** to check the fitted silhouette without leaving the design screen.
 
 ### Research behind the collection
 
@@ -36,9 +36,27 @@ Keep the site in a stable location. Local file storage can vary between browsers
 
 ## Scope of the 3D preview
 
-The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a fitted high-collar blouse and one continuous sheet of cloth. The Blender simulation is frozen at export. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
+The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a fitted high-collar blouse and one continuous sheet of cloth. The exported Blender models supply the folds at rest. Browser motion is layered on those folds. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
 
-The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The Blender and GLB assets contain plain clay only. The separate 50 mm checker is a temporary diagnostic. Local compression remains in the gathered fabric. This branch is for local shape review.
+The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The browser generates colour, motifs and zari at runtime. Local compression remains in the fitted model’s gathered fabric.
+
+### Fabric view
+
+Drag to orbit both axes. With the canvas focused, use four up or down arrow presses for the top or underside and four right arrow presses for the pallu end. Press Home to reset. Reduced motion starts with the fabric at rest. Press Play to enable movement.
+
+The open cloth in `assets/flight.glb` starts from a planar rectangle with two top corner pins. Blender closes the supports to 5.06 m under gravity and self-collision. An implicit refinement step on the released sample adds extra weight to the pallu and restores warp and weft lengths. Assumptions for this study include 840 g total mass, 0.32 mm silk and 0.72 mm at the bound edge. These are modelling choices. All fabric options share this hanging shape. Material settings and swing response vary with the selection.
+
+The closed two-sided mesh uses matching diagonals for the front and back, including folds. The second UV channel stores contact visibility and release/side metadata. In `src/suspension.ts`, two coupled sets of pendulum angles turn the cloth around its support axis. The derivative of that rotation updates the normals. `src/knots.ts` roots each tassel at two samples on the pallu edge. Loose strands have additional lag. The controller sleeps once the springs settle.
+
+Build an independent sample with Blender 5.3 and Python with NumPy and SciPy. Run these commands in the project root, choosing fresh output folders for each trial. The final command reimports the compressed GLB and checks UV bounds, vertex count and self-intersections before it passes. Inspect `qa-output/Result/study.png` and `Flight.blend` before selecting any new GLB.
+
+```sh
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/suspend.py -- Study 5.06 28 108 132 .0018 .008
+python tools/settle_air.py Study 108 drop -1 .00026 70 .095 hi
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/hanging_export.py -- Result Study dropHi
+```
+
+After building the app, use Playwright and installed Chrome to run `node tools/flight-review.cjs qa-output/Orbit` for a local gallery and `node tools/flight-motion.cjs` for a drag, settle and frame submission check. Mobile emulation uses the host GPU.
 
 ## Development
 
@@ -55,7 +73,7 @@ The optional local server listens on 127.0.0.1 port 4173. It serves the site at 
 
 - `src/domain.ts` contains the options, measurement definitions, conversions and validation rules.
 - `src/main.ts` handles navigation, form entry, browser storage, JSON and printing.
-- `src/view.ts` loads the GLBs in Three.js, generates shader materials, loads the fixed clay form, and handles camera movement and wind.
+- `src/view.ts` loads the GLBs in Three.js, generates shader materials, loads the fixed form, and handles camera movement and wind.
 - `src/drape.ts` centres the fixed model without changing vertices.
 - `src/editor.ts` implements the drawing tile and local library.
 - `src/weave.ts` draws the swatches and repeating pattern textures procedurally.

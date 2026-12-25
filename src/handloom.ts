@@ -1,3 +1,4 @@
+import {suspension} from './suspension'
 import * as T from 'three'
 import type {Design} from './domain'
 import {patterns,yarn} from './weave'
@@ -16,9 +17,9 @@ type Role='flight'|'saree'|'blouse'|'collar'|'seam'|'fringe'|'train'|'plaster'
 export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  const grain=yarn()
  grain.anisotropy=maxFilter
- const motion=inertia()
+ const motion=inertia(),hanging=suspension((flight.getObjectByName('Flight') as T.Mesh).geometry)
  const uniforms={
-  ...motion.uniforms,
+  ...motion.uniforms,...hanging.uniforms,
   jacquard:{value:null as T.Texture|null},selvedge:{value:null as T.Texture|null},
   brocade:{value:null as T.Texture|null},yarnMap:{value:grain},
   metalDye:{value:new T.Color()},loom:{value:new T.Vector4()},finish:{value:new T.Vector3()}
@@ -91,7 +92,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    new T.Color(['#efc37a','#dde1e3','#eb9d71'][d.zari]))
   uniforms.loom.value.set([.047,.106,.166][d.border],f.spacing*(d.art?.spacing??100)/100,f.grain,f.veil)
   uniforms.finish.value.set(d.zari===3?.14:.79,d.blouse??0,d.pallu??0)
-  motion.setFabric(f.wind)
+  motion.setFabric(f.wind);hanging.setFabric(f.wind)
   for(const [part,m] of materials){
    if(part==='plaster')continue
    m.color.copy(colour)
@@ -109,7 +110,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    key=next
   }
  }
- return {update,motion,dispose(){
+ return {update,motion,hanging,dispose(){
   for(const t of [grain,uniforms.jacquard.value,uniforms.selvedge.value,uniforms.brocade.value])t?.dispose()
   for(const m of materials.values())m.dispose()
  }}

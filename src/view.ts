@@ -48,10 +48,10 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     spin=false;theta=0;tilt=0
     if(view==='pallu'){
       theta=fit?Math.PI+.035:0;zoom=fit?1.51:clamp(3.72/ratio,1.3,4.1)
-      panX=fit?-.162:-2.225;panY=fit?-.133:0
+      panX=fit?-.162:-2.235;panY=fit?-.133:.015
     }else if(view==='border'){
       zoom=fit?6.05:7.6
-      panX=fit?-.098:.09;panY=fit?-.439*radius:-.53
+      panX=fit?-.098:.09;panY=fit?-.439*radius:-.69
     }else{
       zoom=fit?8.55:10.4
       panX=fit?-.052:.39;panY=fit?.349*radius:-.072
@@ -69,6 +69,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    notify(targetZoom,spin)
  }
  let autoWind=!reduced.matches
+ if(autoWind)textile.hanging.lift()
  let ratio=1
  const shadow=el.querySelector<HTMLElement>('.shadow')!
  function project(progress=performance.now()){
@@ -77,7 +78,15 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    if(!remain)glide=undefined
    const mag=glide?zoom*Math.pow(glide.z/zoom,remain):zoom
    if(glide){stage.rotation.y=theta+glide.angle*remain;stage.rotation.x=tilt+glide.pitch*remain}
-   const span=(fit?Math.max(radius*(compact?1.45:1.208),radius*.71/ratio):Math.max(2.12,6.05/ratio))/mag
+   // Smoothly fill the frame as the long axis turns end-on. Include
+   // the depth of the folds and the free swing in the projected extents.
+   const yaw=glide?stage.rotation.y:theta,pitch=glide?stage.rotation.x:tilt
+   const x=Math.abs(Math.cos(yaw)),z=Math.abs(Math.sin(yaw))
+   const across=Math.hypot(6.04*x,2.35*z)+1.02*z*x
+   const depth=Math.hypot(6.04*z,1.97*x)+1.02*z*x
+   const vertical=1.91*Math.abs(Math.cos(pitch))+depth*Math.abs(Math.sin(pitch))
+   const open=detail&&!glide?Math.max(2.22,6.04/ratio):Math.max(compact?2.48:2.22,across/ratio,vertical)
+   const span=(fit?Math.max(radius*(compact?1.45:1.208),radius*.71/ratio):open)/mag
    const offset=compact&&fit?.018:0
    camera.position.x=panX+(glide?.x??0)*remain
    camera.position.y=panY+(glide?.y??0)*remain-(detail?0:offset*span)
@@ -101,7 +110,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  function loop(now:number){
   frame=0
   if(disposing||!active||document.hidden)return
-  const dt=last?Math.min(.05,(now-last)/1000):0;last=now
+  const dt=last?clamp((now-last)/1000,0,.05):0;last=now
   if(targetZoom!==zoom){
    zoom=Math.abs(targetZoom-zoom)<.003||reduced.matches?targetZoom:T.MathUtils.damp(zoom,targetZoom,21,dt)
    project()
@@ -114,16 +123,22 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     orbitX*=1-follow;orbitY*=1-follow;dirty=true
   }
   if(spin){theta+=dt*.46;dirty=true}
-  const settling=autoWind&&textile.motion.advance(dt,theta-oldX,tilt-oldY,true)
-  if(autoWind||settling)dirty=true
-  if(glide)project(now)
+  const dx=theta-oldX,dy=tilt-oldY
+  let animate=autoWind
+  if(autoWind){
+   if(fit)textile.motion.advance(dt,dx,dy,true)
+   else animate=textile.hanging.advance(dt,dx,dy)
+   dirty=true
+  }
+  if(glide||(!fit&&(dx||dy)))project(now)
   if(dirty)draw()
-  if(glide||orbitX||orbitY||targetZoom!==zoom||spin||autoWind)invalidate()
+  if(glide||orbitX||orbitY||targetZoom!==zoom||spin||animate)invalidate()
+  else last=0
  }
  function invalidate(){dirty=true;if(!frame&&!disposing&&active&&!document.hidden)frame=requestAnimationFrame(loop)}
  function update(b:Brief,mannequin:boolean){
    textile.update(b.design)
-   if(fit!==mannequin){fit=mannequin;theta=0;tilt=0;spin=false;textile.motion.rest();focusDetail(false)}
+   if(fit!==mannequin){fit=mannequin;theta=0;tilt=0;spin=false;textile.motion.rest();textile.hanging.rest();focusDetail(false)}
    el.parentElement!.classList.toggle('fitted',fit)
    dress.visible=fit;air.visible=!fit
    shadow.classList.toggle('small',fit);project();invalidate()
@@ -141,7 +156,11 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
      pan((kind==='left'?1:kind==='right'?-1:0)*64,(kind==='up'?1:kind==='down'?-1:0)*64)
    }else if(kind==='left'||kind==='right'){spin=false;theta+=(kind==='right'?1:-1)*Math.PI/8}
    else if(kind==='up'||kind==='down'){spin=false;tilt+=(kind==='up'?1:-1)*Math.PI/8;if(fit)tilt=clamp(tilt,-.54,.58)}
-   if(kind==='pause'){autoWind=!autoWind;if(!autoWind)textile.motion.rest()}
+   if(kind==='pause'){
+    autoWind=!autoWind
+    if(!autoWind)textile.motion.rest()
+    else if(!fit)textile.hanging.lift()
+   }
    project();notify(targetZoom,spin);invalidate()
    return autoWind
  }
@@ -168,7 +187,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const io=new IntersectionObserver(([entry])=>{active=entry.isIntersecting;last=0;invalidate()});io.observe(el)
  const ro=new ResizeObserver(resize);ro.observe(el)
  document.addEventListener('visibilitychange',()=>{last=0;invalidate()},opts)
- reduced.addEventListener('change',()=>{autoWind=!reduced.matches;textile.motion.rest();spin=false;notify(zoom,false);invalidate()},opts)
+ reduced.addEventListener('change',()=>{autoWind=!reduced.matches;textile.motion.rest();textile.hanging.rest();spin=false;notify(zoom,false);invalidate()},opts)
  camera.position.set(0,0,7);camera.lookAt(0,0,0);resize()
  function dispose(){
   disposing=true;abort.abort();cancelAnimationFrame(frame);io.disconnect();ro.disconnect()
