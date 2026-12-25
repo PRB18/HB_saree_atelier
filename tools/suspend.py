@@ -18,6 +18,10 @@ if stage_a:
  parser.add_argument('--crossflow',action='store_true')
  parser.add_argument('--yaw',type=float,default=0)
  parser.add_argument('--gust',type=float,default=0.)
+ parser.add_argument('--float-field',nargs=4,type=float,metavar=('LIFT','DEPTH','GRAVITY','TIME'))
+ parser.add_argument('--return-flow',type=float,default=0.)
+ parser.add_argument('--updraft',type=float,default=0.)
+ parser.add_argument('--crest',type=float,default=0.)
  k=args.index('--stage-a')
  study=parser.parse_args(args[k:])
  args=args[:k]
@@ -80,7 +84,10 @@ if stage_a:
  s.compression_stiffness=study.compression
  s.tension_damping=.20;s.compression_damping=.20;s.shear_damping=.18;s.bending_damping=.003
  cc.collision_quality=8
- for sign in ([1,-1] if study.crossflow else [1]):
+ if study.float_field:
+  import runpy
+  runpy.run_path(str(Path(__file__).with_name('midfloat.py')))['apply_field'](sc,study)
+ for sign in ([] if study.float_field else [1,-1] if study.crossflow else [1]):
   pos=(-1.45*sign,-1.2*sign,.62) if study.crossflow else (-1.7,-2,.45)
   bpy.ops.object.effector_add(type='WIND',location=pos)
   wind=bpy.context.object;wind.name='Soft cross draft | release only'

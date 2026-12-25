@@ -1,5 +1,5 @@
 """Measure and photograph a raw Blender cloth sample, without altering its coordinates.
-blender -b --factory-startup --python-exit-code 1 -P tools/stage_a.py -- Study frame output [preview]
+blender -b --factory-startup --python-exit-code 1 -P tools/stage_a.py -- Study frame output [--a2] [preview]
 """
 import sys
 from pathlib import Path
@@ -9,6 +9,8 @@ from mathutils.bvhtree import BVHTree
 import numpy as np
 
 folder, number, dest, *opts = sys.argv[sys.argv.index('--')+1:]
+a2='--a2' in opts
+preview='preview' in opts
 root = Path(__file__).resolve().parents[1]/'qa-output'/folder
 out = Path(dest).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -52,6 +54,13 @@ tris=[t.vertices[:] for t in m.loop_triangles]
 tree=BVHTree.FromPolygons(verts.tolist(),tris,all_triangles=True)
 hits=[(a,b) for a,b in tree.overlap(tree) if a<b and set(tris[a]).isdisjoint(tris[b])]
 print('Grid',x,y,'intersections',len(hits),'mean normal',np.mean([v.normal[:] for v in m.vertices],0))
+if a2:
+    assert not hits, 'Cloth intersects itself'
+    assert np.all(np.diff(p[:,:,0],axis=0)>0), 'Length folds back'
+    assert np.all(np.diff(p[:,:,2],axis=1)<0), 'Hem rolls over'
+    assert max(v.normal.y for v in m.vertices)<0, 'Front reverses'
+    assert all(t.normal.y<0 and t.normal.x+t.normal.y<0 for t in m.loop_triangles), 'Front or oblique view reverses'
+    assert np.linalg.norm(np.diff(p,axis=0),axis=-1).max() < 1.01*5.5/(x-1)
 # Physical thickness for the silhouette only, centred on the original grid.
 rim=obj.modifiers.new('Silk thickness | 0.32 mm','SOLIDIFY')
 rim.thickness=.00032
@@ -66,17 +75,26 @@ m.materials.append(mat)
 sc.world=bpy.data.worlds.new('Grey surround')
 sc.world.color=(.127,.135,.143)
 sc.render.engine='CYCLES'
-sc.cycles.samples=4 if opts else 18
+sc.cycles.samples=4 if preview else 28 if a2 else 18
 sc.cycles.use_denoising=True
 sc.cycles.max_bounces=3
-sc.render.resolution_percentage=50 if opts else 100
+sc.render.resolution_percentage=50 if preview else 100
 sc.render.image_settings.file_format='PNG'
 sc.render.image_settings.color_mode='RGB'
 sc.view_settings.view_transform='AgX'
 sc.view_settings.look='AgX - Medium High Contrast'
-for name,pos,power,size in [
+lamps=[
     ('Raking softbox',(-4.4,-2.3,3.6),600,2.8),('Front bounce',(3,-4.8,.6),160,4.),
-    ('Reverse strip',(3.4,2.8,2.1),480,2.3),('Lower return',(-2,1,-2.7),125,3.)]:
+    ('Reverse strip',(3.4,2.8,2.1),480,2.3),('Lower return',(-2,1,-2.7),125,3.)]
+if a2:
+    # Plain inspection material. Light across the face to reveal changes in slope.
+    lamps=[('Left strip',(-5.1,-1.3,2.3),495,2.1),('Soft fill',(0,-5,.8),115,4.),
+           ('Rear strip',(3.4,2.8,2.1),355,2.3),('Hem bounce',(3.7,-.9,-1.8),118,1.8)]
+    sc.world.color=(.075,.085,.092)
+    bs.inputs['Roughness'].default_value=.58
+    bs.inputs['Specular IOR Level'].default_value=.24
+    col.name='Stage A2 | raw cloth and five cameras'
+for name,pos,power,size in lamps:
     lamp=bpy.data.lights.new(name,'AREA')
     lamp.energy=power
     lamp.size=size
@@ -100,12 +118,14 @@ for name,view,up in [
     cam.rotation_euler=rot.to_euler()
     cam.data.type='ORTHO'
     width,height={'Front':(1920,600),'45':(1600,680),'Edge':(820,1120)}.get(name,(1920,440))
+    if a2 and name in ('Top','Underside'):
+        height=500
     sc.render.resolution_x=width
     sc.render.resolution_y=height
     cam.data.ortho_scale=max(width,height)*max(span[0]/width,span[1]/height)*1.095
     sc.render.filepath=str(out/(name+'.png'))
     bpy.ops.render.render(write_still=True)
-if not opts:
+if not preview:
     sc.camera=bpy.data.objects['Front']
     sc.render.resolution_x=1920
     sc.render.resolution_y=600
