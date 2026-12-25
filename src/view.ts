@@ -51,7 +51,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
       panX=fit?-.162:-2.235;panY=fit?-.133:.015
     }else if(view==='border'){
       zoom=fit?6.05:7.6
-      panX=fit?-.098:.09;panY=fit?-.439*radius:-.69
+      panX=fit?-.098:.09;panY=fit?-.439*radius:-.60
     }else{
       zoom=fit?8.55:10.4
       panX=fit?-.052:.39;panY=fit?.349*radius:-.072
@@ -137,13 +137,14 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  }
  function invalidate(){dirty=true;if(!frame&&!disposing&&active&&!document.hidden)frame=requestAnimationFrame(loop)}
  function update(b:Brief,mannequin:boolean){
-   textile.update(b.design)
+   textile.update(b.design,mannequin)
    if(fit!==mannequin){fit=mannequin;theta=0;tilt=0;spin=false;textile.motion.rest();textile.hanging.rest();focusDetail(false)}
    el.parentElement!.classList.toggle('fitted',fit)
    dress.visible=fit;air.visible=!fit
    shadow.classList.toggle('small',fit);project();invalidate()
  }
  function action(kind:string){
+   const beforeYaw=theta,beforeTilt=tilt
    if(kind==='detail')focusDetail(!detail,detail?'full':'detail',true)
    if(kind==='plus'||kind==='minus'){
     targetZoom=clamp(Math.round(10*targetZoom)+(kind==='plus'?2:-2),6,120)/10
@@ -151,11 +152,13 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     if(detail&&targetZoom<=1)focusDetail(false)
    }
    if(kind==='spin'){if(detail)focusDetail(false);spin=!spin}
-   if(kind==='reset'){spin=false;theta=tilt=0;focusDetail(false)}
+   if(kind==='reset'){spin=false;theta=tilt=0;if(!fit)textile.hanging.rest();focusDetail(false)}
    if(detail&&['left','right','up','down'].includes(kind)){
      pan((kind==='left'?1:kind==='right'?-1:0)*64,(kind==='up'?1:kind==='down'?-1:0)*64)
    }else if(kind==='left'||kind==='right'){spin=false;theta+=(kind==='right'?1:-1)*Math.PI/8}
    else if(kind==='up'||kind==='down'){spin=false;tilt+=(kind==='up'?1:-1)*Math.PI/8;if(fit)tilt=clamp(tilt,-.54,.58)}
+   if(!fit&&autoWind&&!detail&&['left','right','up','down'].includes(kind))
+    textile.hanging.advance(0,theta-beforeYaw,tilt-beforeTilt)
    if(kind==='pause'){
     autoWind=!autoWind
     if(!autoWind)textile.motion.rest()

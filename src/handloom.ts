@@ -14,6 +14,20 @@ const fabrics=[
  {rough:.49,sheen:.25,aniso:.30,grain:.20,veil:.31,wind:1.37,spacing:.191}
 ]
 type Role='flight'|'saree'|'blouse'|'collar'|'seam'|'fringe'|'train'|'plaster'
+// The open sheet uses half-size GPU storage for live masks. Keep the fitted
+// view's original precision and the fine yarn normal map on both views.
+function compactMask(t:T.DataTexture){
+ const {width,height,data}=t.image
+ const words=new Uint16Array(width*height)
+ for(let i=0;i<words.length;i++){
+  const j=4*i
+  words[i]=(Math.round(data[j]/17)<<12)|(Math.round(data[j+1]/17)<<8)|
+    (Math.round(data[j+2]/17)<<4)|Math.round(data[j+3]/17)
+ }
+ t.image={width,height,data:words}
+ t.type=T.UnsignedShort4444Type
+ return t
+}
 export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  const grain=yarn()
  grain.anisotropy=maxFilter
@@ -60,6 +74,17 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
       tbn=mat3(warp,weft,normal);
     `)
     .replace('#include <opaque_fragment>',`
+      #ifdef HB_FLIGHT
+       // Broad, dye-tinted fibre scattering at grazing angles. Orthographic view.
+       float rake=1.-abs(normal.z);
+       float satin=pow(max(0.,1.-abs(tbn[0].z)),2.)*rake;
+       vec3 panel=normalize(vec3(-1.25,1.15,2.7)-studioPoint);
+       vec3 halfWay=normalize(panel+vec3(0.,0.,1.));
+       vec2 deviation=vec2(dot(tbn[0],halfWay),dot(tbn[1],halfWay));
+       float bloom=exp(-dot(deviation*deviation,vec2(18.,5.)));
+       outgoingLight*=.86+.14*max(0.,dot(panel,normal));
+       outgoingLight+=diffuseColor.rgb*(.17*rake+.27*satin+.37*bloom)*(1.-.48*reverseFace);
+      #endif
       outgoingLight*=mix(.075,1.,pow(clamp(hbAO,0.,1.),1.74));
       #include <opaque_fragment>`)
   }
@@ -85,7 +110,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   })
  }
  let key=''
- function update(d:Design){
+ function update(d:Design,onForm:boolean){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
   const tint=uniforms.metalDye.value
   tint.copy(d.zari===3?colour.clone().lerp(new T.Color('#faf8ef'),.19):
@@ -98,12 +123,21 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    m.color.copy(colour)
    m.roughness=f.rough;m.sheen=f.sheen;m.anisotropy=f.aniso
    m.sheenColor.copy(colour).lerp(new T.Color('#e4e2db'),.18)
+   if(part==='flight'||part==='fringe'){
+    m.specularIntensity=.21
+    m.roughness=f.rough+.15
+    m.sheen=f.sheen*1.24
+    m.sheenRoughness=.78
+    m.anisotropy=f.aniso*1.44
+    m.sheenColor.copy(colour).lerp(new T.Color('#f8edd8'),.09)
+   }
    const sheer=(part==='flight'||part==='saree')&&f.veil>0
    if(m.transparent!==sheer){m.transparent=sheer;m.needsUpdate=true}
   }
-  const next=[d.fabric,d.motif,d.pallu,JSON.stringify(d.art)].join('|')
+  const next=[onForm,d.fabric,d.motif,d.pallu,JSON.stringify(d.art)].join('|')
   if(next!==key){
    const masks=patterns(d)
+   if(!onForm)masks.forEach(compactMask)
    ;[uniforms.jacquard,uniforms.selvedge,uniforms.brocade].forEach((slot,i)=>{
     slot.value?.dispose();slot.value=masks[i];slot.value.anisotropy=maxFilter
    })

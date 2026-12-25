@@ -44,16 +44,17 @@ The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0
 
 Drag to orbit both axes. With the canvas focused, use four up or down arrow presses for the top or underside and four right arrow presses for the pallu end. Press Home to reset. Reduced motion starts with the fabric at rest. Press Play to enable movement.
 
-The open cloth in `assets/flight.glb` starts from a planar rectangle with two top corner pins. Blender closes the supports to 5.06 m under gravity and self-collision. An implicit refinement step on the released sample adds extra weight to the pallu and restores warp and weft lengths. Assumptions for this study include 840 g total mass, 0.32 mm silk and 0.72 mm at the bound edge. These are modelling choices. All fabric options share this hanging shape. Material settings and swing response vary with the selection.
+The open cloth in `assets/flight.glb` starts from a planar rectangle with two top corner pins. Blender closes the level supports to 5.415 m under gravity and self-collision. An implicit refinement step weights the pallu and constrains warp and weft lengths. A curvature filter keeps the pins fixed and suppresses short creases before reducing the grid for export. The top edge drops about 0.247 m at centre. Assumptions include 840 g total mass, 0.32 mm silk and 0.72 mm at the bound edge. All four fabrics share the rest shape. Material settings and swing response vary with the selection.
 
-The closed two-sided mesh uses matching diagonals for the front and back, including folds. The second UV channel stores contact visibility and release/side metadata. In `src/suspension.ts`, two coupled sets of pendulum angles turn the cloth around its support axis. The derivative of that rotation updates the normals. `src/knots.ts` roots each tassel at two samples on the pallu edge. Loose strands have additional lag. The controller sleeps once the springs settle.
+The closed two-sided mesh uses matching diagonals for the front and back, including folds. The second UV channel stores contact visibility and release/side metadata. In `src/suspension.ts`, two coupled sets of pendulum angles turn the cloth around its support axis. The derivative of that rotation updates the normals. `src/knots.ts` roots each of 34 tassels at three samples on the pallu edge. Loose strands have additional lag. A short draft fades after a turn, then the controller sleeps. Fabric uses RGBA4 for live design masks and retains the original yarn map.
 
 Build an independent sample with Blender 5.3 and Python with NumPy and SciPy. Run these commands in the project root, choosing fresh output folders for each trial. The final command reimports the compressed GLB and checks UV bounds, vertex count and self-intersections before it passes. Inspect `qa-output/Result/study.png` and `Flight.blend` before selecting any new GLB.
 
 ```sh
-blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/suspend.py -- Study 5.06 28 108 132 .0018 .008
-python tools/settle_air.py Study 108 drop -1 .00026 70 .095 hi
-blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/hanging_export.py -- Result Study dropHi
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/suspend.py -- Study 5.415 15 60 132 .0018 .008 22 1 0
+python tools/settle_air.py Study 60 drape -.55 .012 38 .26 hi
+python tools/fair_ribbon.py Study drapeHi level
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/hanging_export.py -- Result Study level
 ```
 
 After building the app, use Playwright and installed Chrome to run `node tools/flight-review.cjs qa-output/Orbit` for a local gallery and `node tools/flight-motion.cjs` for a drag, settle and frame submission check. Mobile emulation uses the host GPU.

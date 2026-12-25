@@ -36,7 +36,7 @@ o.shape_key_add(name='Cut length')
 draw=o.shape_key_add(name='Close the grips')
 for a,sign in zip(corners,[-1,1]):
  draw.data[a].co.x=sign*span/2
- draw.data[a].co.z+=sign*.058
+ draw.data[a].co.z+=sign*(float(args[9]) if len(args)>9 else .058)
 draw.value=0;draw.keyframe_insert(data_path='value',frame=1)
 draw.value=1;draw.keyframe_insert(data_path='value',frame=38)
 cloth=o.modifiers.new('Gravity release','CLOTH')

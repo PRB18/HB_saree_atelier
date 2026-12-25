@@ -15,7 +15,13 @@ const assert=require('node:assert/strict')
     const proto=WebGL2RenderingContext.prototype,draw=proto.drawElements
     window.framesDrawn=[]
     proto.drawElements=function(mode,n,...args){
-     if(n>150000&&this.canvas.id==='scene')window.framesDrawn.push(performance.now())
+     // Both the sheet and the tassels draw indexed triangles. Count one
+     // submission per animation frame, independent of the mesh density.
+     if(mode===this.TRIANGLES&&this.canvas.id==='scene'&&!window.frameCounted){
+      window.frameCounted=true
+      window.framesDrawn.push(performance.now())
+      requestAnimationFrame(()=>{window.frameCounted=false})
+     }
      return draw.call(this,mode,n,...args)
     }
    })

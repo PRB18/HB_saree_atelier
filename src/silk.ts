@@ -5,6 +5,9 @@ export const grainVertex=swingShader+`
 attribute vec2 contact;
 varying vec2 hbMetres;
 varying float hbAO,hbReverse;
+#ifdef HB_FLIGHT
+ varying vec3 studioPoint;
+#endif
 uniform float silkTime,mobility;
 uniform vec2 dragLag;
 void settle(vec3 p,inout vec3 n,out vec3 offset){
@@ -18,6 +21,9 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  #endif
  #if defined(HB_FLIGHT) || defined(HB_FRINGE)
   offset=suspensionOffset(p,n);
+  #ifdef HB_FLIGHT
+   studioPoint=mat3(modelViewMatrix)*(p+offset);
+  #endif
  #elif defined(HB_SAREE) || defined(HB_TRAIN)
   if(freePart<.0001)return;
   float t=silkTime;
@@ -44,6 +50,15 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
 }
 `
 export const silkPixel=`
+#ifdef HB_FLIGHT
+ varying vec3 studioPoint;
+ // Small, non-repeating yarn variations in the material chart.
+ float fibreNoise(vec2 p){
+  vec3 q=fract(vec3(floor(p).xyx)*vec3(.1031,.11369,.13787));
+  q+=dot(q,q.yzx+19.19);
+  return fract((q.x+q.y)*q.z)-.5;
+ }
+#endif
 varying float hbAO,hbReverse;
 varying vec2 hbMetres;
 uniform sampler2D jacquard,selvedge,brocade,yarnMap;
@@ -52,6 +67,9 @@ uniform vec4 loom;
 float alloy,wire,reverseFace,roughMap;
 vec2 relief;
 float clothRoughness(float base){
+ #if defined(HB_FLIGHT) || defined(HB_FRINGE)
+  return clamp(mix(base,.48,wire)+.10*reverseFace+.14*(roughMap-.52),.42,.83);
+ #endif
  return clamp(mix(base,.326,wire)+.12*reverseFace+.175*(roughMap-.52),.23,.84);
 }
 float stripBand(float t,float l,float r,float feather){
@@ -131,8 +149,9 @@ void surface(inout vec4 dye){
  #elif defined(HB_SEAM)
   stamp.b=.27;base=.45;
  #elif defined(HB_FRINGE)
-  stamp.b=.30+.63*stripBand(p.x,.24,.45,.018)+.24*step(.48,fract(29.*p.y));
-  base=.86;
+  float binding=stripBand(p.x,.255,.365,.012);
+  stamp.b=.055+.85*binding+.29*step(.82,fract(179.*p.y));
+  base=.88+.16*cos(712.*p.y);
  #elif defined(HB_TRAIN)
   stamp.b=.15+.78*stripBand(p.x,.19,.46,.02)+.14*step(.62,fract(9.*p.y));
   base=.72;
@@ -154,6 +173,23 @@ void surface(inout vec4 dye){
 
  vec3 fibre=dye.rgb*.78*base*(1.-.095*reverseFace);
  vec3 zari=metalDye*(1.+(yarn.a-.5)*.52);
+ #ifdef HB_FLIGHT
+  // Vary the lengthwise filaments and the shorter weft independently.
+  // Filter the fine picks away when the cloth no longer resolves them.
+  vec2 footprint=fwidth(p);
+  float spun=fibreNoise(p*vec2(31.,920.))*(1.-smoothstep(.0006,.002,footprint.y));
+  float crossYarn=fibreNoise(p*vec2(810.,93.))*(1.-smoothstep(.0006,.002,footprint.x));
+  float pickWave=sin(3141.593*p.y+.52*spun)*(1.-smoothstep(.00045,.0018,footprint.y));
+  float warpWave=cos(3926.991*p.x)*(1.-smoothstep(.00035,.0014,footprint.x));
+  slub=slub*.57+.19*spun+.12*crossYarn+.034*warpWave+.025*pickWave;
+  // Longer, duller return floats break up the gold on the back.
+  float floats=cos(1478.4*p.y+1.7*crossYarn)*(1.-smoothstep(.001,.004,footprint.y));
+  wire=mask*mix(1.,.52+.21*floats+.10*spun,reverseFace);
+  alloy=wire*finish.x*.88;
+  relief=relief*.72+vec2(.023*warpWave,.042*pickWave+.05*reverseFace*floats);
+  zari*=.92+.16*pickWave+.33*spun-.14*reverseFace;
+  fibre*=1.+reverseFace*(.06*floats+.04*crossYarn);
+ #endif
  dye.rgb=mix(fibre,zari,wire)*(1.+slub);
 }
 `

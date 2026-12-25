@@ -33,7 +33,9 @@ const W=1536,H=780
     await page.waitForTimeout(360)
    }
    const measure=await page.evaluate(()=>{
-    const c=document.createElement('canvas');c.width=768;c.height=390
+    // Measure at capture resolution. A taut sheet projects much less area
+    // end-on than the original deep folds, particularly at the plain cut.
+    const c=document.createElement('canvas');c.width=1536;c.height=780
     const ctx=c.getContext('2d');ctx.drawImage(document.querySelector('#scene'),0,0,c.width,c.height)
     const b=ctx.getImageData(0,0,c.width,c.height).data
     let x0=c.width,x1=0,y0=c.height,y1=0,n=0
@@ -41,13 +43,17 @@ const W=1536,H=780
      const k=j>>2,x=k%c.width,y=Math.floor(k/c.width)
      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);n++
     }
-    return {x0,x1,y0,y1,n}
+    const top=x=>{for(let y=0;y<c.height;y++)if(b[(y*c.width+x)*4+3]>128)return y;return -1}
+    const dip=top(768)-.5*(top(84)+top(1452))
+    return {x0,x1,y0,y1,n,dip}
    })
    console.log(name,measure)
-   assert(measure.n>8000,'Fabric missing at '+name)
-   if(name!=='pallu')assert(measure.x0>2&&measure.y0>2&&measure.x1<765&&measure.y1<387,'Frame clipped at '+name)
-   if(name==='top'||name==='underside')assert(measure.y1-measure.y0>55)
-   if(name==='edge')assert(measure.x1-measure.x0>80)
+   const endOn=longitude%180===90
+   assert(measure.n>(endOn?13000:32000),'Fabric missing at '+name)
+   if(name!=='pallu')assert(measure.x0>5&&measure.y0>5&&measure.x1<W-6&&measure.y1<H-6,'Frame clipped at '+name)
+   if(name==='orbit-0')assert(measure.dip>50&&measure.dip<75,'Expected a shallow central sag')
+   if(name==='top'||name==='underside')assert(measure.y1-measure.y0>74&&measure.y1-measure.y0<100)
+   if(endOn)assert(measure.x1-measure.x0>(zoom?130:108))
    const file=name+'.png'
    await page.screenshot({path:join(dir,file)})
    items.push({file,label})
