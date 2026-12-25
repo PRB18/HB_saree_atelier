@@ -44,14 +44,14 @@ The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0
 
 Drag to orbit both axes. With the canvas focused, use four up or down arrow presses for the top or underside and four right arrow presses for the pallu end. Press Home to reset. Reduced motion starts with the fabric at rest. Press Play to enable movement.
 
-Round 3 uses the approved Blender coordinates from frame 342 of R3A11, stored in `tools/stage-a-f342.npy`. The 109 × 24 grid hangs from two grips separated by 5.30 m horizontally and 0.24 m in depth. All four fabrics share this rest shape. The export keeps the original triangulation and adds a 0.32 mm closed skin. It skips mesh filtering, subdivision and secondary solvers. See [the Stage A study](tools/STAGE-A.md) for the original simulation.
+Round 3 uses the approved Blender coordinates from frame 126 of A2study28, stored in `tools/stage-a2-f126.npy`. The 109 × 24 grid hangs from two grips separated by 4.96 m horizontally, 0.18 m in depth and 0.082 m in height. All four fabrics share this rest shape. The export keeps the original triangulation and adds a 0.32 mm closed skin. It skips mesh filtering, subdivision and secondary solvers. See [the Stage A2 study](tools/STAGE-A2.md) for the simulation.
 
 The second UV channel stores contact visibility and side metadata. In `src/suspension.ts`, coupled pendulum angles respond to turns and settle back to a low-amplitude travelling wave. The derivative of the combined rotation updates the normals. Pause freezes the pose. Reset clears the turn response. Each of the 29 bundles in `src/knots.ts` has three anchors on the pallu edge, a binding, a bead and 30 free strands. The strands mix two lag responses and use the selected zari and dye. Fabric uses RGBA4 design masks and a shared yarn map. Directional studio reflections and the woven return are scoped to the open sheet.
 
 To reproduce the asset with Blender 5.3.1, run this command from the repository root with a fresh directory name. It checks the source hash, reimports the compressed GLB and verifies UV bounds, all 2,616 neutral points and self-intersections. Outputs stay in `qa-output/Result` for inspection.
 
 ```sh
-blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/hanging_export.py -- Result --stage-a
+blender -b --factory-startup -t 10 --python-exit-code 1 -P tools/hanging_export.py -- Result --stage-a2
 ```
 
 After building the app, use Playwright and installed Chrome to run `node tools/flight-review.cjs qa-output/Orbit` for a local gallery and `node tools/flight-motion.cjs` for a drag, settle and frame submission check. Mobile emulation uses the host GPU.

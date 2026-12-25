@@ -33,7 +33,7 @@ export function hangingKnots(edge:Point[]){
   const v=(i+.5+.032*Math.sin(24*i))/count,root=pick(v)
   const outward=pick(v+.01).sub(pick(v-.01)).cross(new T.Vector3(0,0,1)).normalize()
   outward.z=-.09+.11*Math.sin(14*i)
-  const fall=new T.Vector3(-.56+.062*Math.sin(i*2),-1,-.1+.23*Math.sin(22*i)).normalize()
+  const fall=new T.Vector3(-.46+.067*Math.sin(i*2),-1,-.1+.23*Math.sin(22*i)).normalize()
   const fan=new T.Vector3(-fall.y,fall.x,0).normalize()
   const depth=fall.clone().cross(fan)
   const knot=root.clone().addScaledVector(outward,.022).addScaledVector(fall,.009)

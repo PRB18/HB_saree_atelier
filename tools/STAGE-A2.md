@@ -1,6 +1,6 @@
 # Stage A2 · plain S-wave review
 
-Candidate frame 126 from A2study28 awaits approval. This is a local Blender study on `fabric/round3-stage-a`. It has no effect on either viewer. See [the revised plan](../FABRIC-PLAN.md) for what follows approval.
+Frame 126 from A2study28 was approved at `79d70f4` on `fabric/round3-stage-a`. It is the neutral surface for the local Stage B Fabric viewer. See [the revised plan](../FABRIC-PLAN.md) for review milestones.
 
 The approved Stage A material settings and 109 × 24 grid are retained. Air damping is 0.036. The original planar cut starts at −16° pitch and −5° yaw. Two upper grips close to 4.96 m by frame 82 with 18 cm in depth and 8.2 cm in height between them. A Blender texture force field describes a 2.96 m wavelength draft, with lift concentrated near the crest and air returning at the right end. Effective gravity is 32% of standard gravity to approximate distributed buoyancy. The varying draft dies away by frame 124. Frame 126 is a mid-float snapshot, two frames after that draft ends.
 
@@ -15,7 +15,7 @@ blender -b --factory-startup -t 7 --python-exit-code 1 -P tools/suspend.py -- Fl
 blender -b --factory-startup -t 11 --python-exit-code 1 -P tools/stage_a.py -- FloatCheck 126 qa-output/FloatViews --a2
 ```
 
-The exact candidate is saved as `tools/stage-a2-f126.npy` (SHA-256 `19e503c00af5e8f8155e9a3205088b792b7dbe1836f4e24f3c3b6310b60bf8e4`). Keep `stage-a-f342.npy` and the shipped GLB separate. The two-pin source opens at frame one. Play sequentially to the candidate frame. The five-camera scene opens at the static snapshot.
+The approved frame is saved as `tools/stage-a2-f126.npy` (SHA-256 `19e503c00af5e8f8155e9a3205088b792b7dbe1836f4e24f3c3b6310b60bf8e4`). The original `stage-a-f342.npy` is retained separately. The two-pin source opens at frame one. Play sequentially to frame 126. The five-camera scene opens at the static snapshot.
 
 ## Checks
 

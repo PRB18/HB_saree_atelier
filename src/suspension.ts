@@ -109,6 +109,12 @@ export const swingShader=`
   vec2 wave=breath.x*cos(phase)-breath.y*sin(phase);
   angles+=wave*vec2(.52,1.);
   slope-=1.39*(breath.x*sin(phase)+breath.y*cos(phase))*vec2(.52,1.);
+  // A much smaller travelling ripple with different phase at the hem.
+  // Both the surface and the binding use the same displacement gradient.
+  vec2 ripple=along*7.1+vec2(.7,-1.2);
+  vec2 amplitude=vec2(.10,.23);
+  angles+=amplitude*(breath.y*cos(ripple)-breath.x*sin(ripple));
+  slope-=7.1*amplitude*(breath.y*sin(ripple)+breath.x*cos(ripple));
   float t=clamp(length(r)/1.55,0.,1.);
   float angle=mix(angles.x,angles.y,t*t*(3.-2.*t));
   vec3 grad=axisOfFall*mix(slope.x,slope.y,t*t*(3.-2.*t))+

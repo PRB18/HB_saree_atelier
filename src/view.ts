@@ -49,10 +49,10 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     spin=false;theta=0;tilt=0
     if(view==='pallu'){
       theta=fit?Math.PI+.035:0;zoom=fit?1.51:clamp(3.72/ratio,1.3,4.1)
-      panX=fit?-.162:-2.235;panY=fit?-.133:.015
+      panX=fit?-.162:-2.15;panY=fit?-.133:-.04
     }else if(view==='border'){
       zoom=fit?6.05:7.6
-      panX=fit?-.098:.09;panY=fit?-.439*radius:-.60
+      panX=fit?-.098:.09;panY=fit?-.439*radius:-.42
     }else{
       zoom=fit?8.55:10.4
       panX=fit?-.052:.39;panY=fit?.349*radius:-.072
@@ -177,7 +177,8 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  function pan(x:number,y:number){
    const scale=(camera.top-camera.bottom)/canvas.clientHeight
    const half=fit?radius/2:1.02
-   panX=clamp(panX-x*scale,fit?-.50:-2.83,fit?.5:2.83)
+   // At macro zoom leave room for both the knot line and the endpiece.
+   panX=clamp(panX-x*scale,fit?-.50:Math.min(-2.39,-2.67+camera.right),fit?.5:2.70)
    panY=clamp(panY+y*scale,-half,half)
    project()
  }

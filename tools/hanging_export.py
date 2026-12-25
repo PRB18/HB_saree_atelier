@@ -6,8 +6,11 @@ import bpy,sys,hashlib,numpy as np
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(__file__).resolve().parents[1]/'qa-output'/args[0]
 out.mkdir(parents=True,exist_ok=True)
-locked='--stage-a' in args
-if locked:
+locked='--stage-a' in args or '--stage-a2' in args
+if '--stage-a2' in args:
+ source=Path(__file__).with_name('stage-a2-f126.npy')
+ assert hashlib.sha256(source.read_bytes()).hexdigest()=='19e503c00af5e8f8155e9a3205088b792b7dbe1836f4e24f3c3b6310b60bf8e4', 'Stage A2 snapshot changed'
+elif locked:
  source=Path(__file__).with_name('stage-a-f342.npy')
  assert hashlib.sha256(source.read_bytes()).hexdigest()=='84b34cd08004bfce28f560554098bafde7b31a1a0b79f7189c4604b4c9eed684', 'Stage A snapshot changed'
 else:

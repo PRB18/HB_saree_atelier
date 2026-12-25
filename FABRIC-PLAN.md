@@ -1,10 +1,10 @@
 # HB Saree Atelier · five-phase plan
 
-The current review is Phase 1, Round 3, Stage A2 on `fabric/round3-stage-a`. The last published version includes Stage B and the auto-rotate default at `5310a9b`. Keep that build intact during this local shape review. These decisions supersede older handoff notes about fixed proportions or a locked fitted mesh.
+The current review is Phase 1, Round 3, Stage B on `fabric/round3-stage-a`. The last published version includes the earlier drape and the auto-rotate default at `5310a9b`. The S-wave build stays local pending review. These decisions supersede older handoff notes about fixed proportions or a locked fitted mesh.
 
 ## 1 · Floating fabric
 
-The [local A2 study](tools/STAGE-A2.md) uses frame 126. Wait for the owner to approve the S-wave before adapting the viewer.
+The owner approved frame 126 of the [A2 study](tools/STAGE-A2.md) at `79d70f4`. Stage B uses that exact S-wave as its neutral surface. Wait for approval of the final Fabric review before starting Phase 2.
 
 - Review one unpatterned ivory Blender frame from Front, 45°, 90° Edge, Top and Underside. Use Image 2 for the left-centre rise, right-centre dip and gently lifted end. Keep the front and oblique views readable, the raw cloth solve, low compression and less than 1% longitudinal extension. Stop for approval.
 - After A2 approval, use the selected frame for Stage B. Restore the live motifs, borders and pallu on both faces with a softer woven reverse. Image 2's blank reverse is not the design specification. Restore directional silk, metallic thread relief and full, independently moving tassels matched to the selected zari.

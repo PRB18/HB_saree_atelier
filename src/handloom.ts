@@ -83,18 +83,18 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        // Two long softboxes. The broad dyed silk return runs along the warp,
        // with a shorter, narrower reflection on the metal-wrapped picks.
        vec3 key=normalize(vec3(-1.8,2.6,3.6)-studioPoint);
-       vec3 rim=normalize(vec3(1.55,-2.1,2.75)-studioPoint);
+       vec3 rim=normalize(vec3(-.76,-3.7,2.75)-studioPoint);
        vec2 k=(normalize(key+vec3(0.,0.,1.))*tbn).xy;
        vec2 r=(normalize(rim+vec3(0.,0.,1.))*tbn).xy;
        float spread=clamp(.56/roughnessFactor,.63,1.55);
        float satin=exp(-dot(k*k,vec2(6.,26.))*spread)
-           +.83*exp(-dot(r*r,vec2(8.,23.))*spread);
+           +.97*exp(-dot(r*r,vec2(14.,7.))*spread);
        float glint=exp(-dot(k*k,vec2(42.,13.))*spread)
-           +.68*exp(-dot(r*r,vec2(32.,9.))*spread);
+           +.85*exp(-dot(r*r,vec2(37.,11.))*spread);
        float fill=clamp(dot(normal,key),0.,1.);
        float grazing=1.-abs(normal.z);
        vec3 silk=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(.004))),.43);
-       vec3 returnLight=mix(silk*(.96*satin+.16*grazing),metalDye*(.57*glint+.16*satin),wire);
+       vec3 returnLight=mix(silk*(.94*satin+.16*grazing),metalDye*(.62*glint+.17*satin),wire);
        outgoingLight*=mix(.49+.34*fill,.81+.19*fill,wire);
        outgoingLight+=returnLight*(1.-.56*reverseFace)*mix(1.,.51,loom.w*2.);
       #elif defined(HB_FRINGE)

@@ -190,8 +190,8 @@ void surface(inout vec4 dye){
   // exposes more weft and the returns have a broader, dimmer reflection.
   float wrap=pickWave*(.73+.27*warpWave);
   alloy=wire*finish.x;
-  roughMap+=wire*(.32*wrap-.41*spun)+.09*crossYarn;
-  relief=relief*.68+vec2(.023*warpWave,.034*pickWave+.05*reverseFace*floats)
+  roughMap+=wire*(.32*wrap-.41*spun)+.17*crossYarn+.13*pickWave-.16*spun;
+  relief=relief*.74+vec2(.041*warpWave+.019*crossYarn,.054*pickWave+.05*reverseFace*floats)
     +wire*vec2(.064*crossYarn,.103*wrap+.056*spun);
   zari*=.86+.19*wrap+.37*spun-.13*reverseFace;
   fibre*=1.+reverseFace*(.06*floats+.04*crossYarn);

@@ -44,17 +44,16 @@ const W=1536,H=780
      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);n++
     }
     const top=x=>{for(let y=0;y<c.height;y++)if(b[(y*c.width+x)*4+3]>128)return y;return -1}
-    // Sample just inside both grips, avoiding the slanted cut and tassels.
-    const dip=top(768)-.5*(top(98)+top(1436))
-    return {x0,x1,y0,y1,n,dip}
+    // Sample the A2 crest and trough, then the rise to the right grip.
+    return {x0,x1,y0,y1,n,drop:top(1024)-top(640),rise:top(1024)-top(1370)}
    })
    console.log(name,measure)
    const endOn=longitude%180===90
    assert(measure.n>(endOn?13000:32000),'Fabric missing at '+name)
    if(name!=='pallu')assert(measure.x0>5&&measure.y0>5&&measure.x1<W-6&&measure.y1<H-6,'Frame clipped at '+name)
-   if(name==='orbit-0')assert(measure.dip>65&&measure.dip<82,'Expected Stage A central sag')
-   // The 0.613 m Stage A depth projects to about 156 px at 1536 / 6.04 px/m.
-   if(name==='top'||name==='underside')assert(measure.y1-measure.y0>145&&measure.y1-measure.y0<170)
+   if(name==='orbit-0')assert(measure.drop>88&&measure.drop<105&&measure.rise>60&&measure.rise<83,'Expected Stage A2 wave')
+   // The 1.254 m depth projects to about 319 px at 1536 / 6.04 px/m.
+   if(name==='top'||name==='underside')assert(measure.y1-measure.y0>309&&measure.y1-measure.y0<330)
    if(endOn)assert(measure.x1-measure.x0>(zoom?130:108))
    const file=name+'.png'
    await page.screenshot({path:join(dir,file)})
