@@ -12,7 +12,7 @@ for (const [key,file] of Object.entries({sans:'-variable/dm-sans/files/dm-sans-l
  css=css.replace('@'+key+'@','data:font/woff2;base64,'+data('node_modules/@fontsource'+file+'.woff2'))
 }
 let html=read('src/index.html','utf8').replace('/*CSS*/',()=>css)
-for (const key of ['silk','fitting']) html=html.replace('@'+key+'@',()=>gzipSync(read(key==='fitting'?'assets/atelier-clay.glb':'assets/silk.glb')).toString('base64'))
+for (const key of ['silk','fitting']) html=html.replace('@'+key+'@',()=>gzipSync(read(key==='fitting'?'assets/atelier.glb':'assets/flight.glb')).toString('base64'))
 html=html.replace('/*JS*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 const legal='Google Draco decoder, Apache License 2.0\n'+read('assets/Apache-2.0.txt','utf8')+'\n'+['three','@fontsource-variable/dm-sans','@fontsource/cormorant-garamond'].map(x=>x+'\n'+read('node_modules/'+x+'/LICENSE','utf8')).join('\n')
 mkdirSync('dist',{recursive:true});write('dist/index.html',html+'\n<!--\n'+legal.replaceAll('--','—')+'\n-->'); console.log('Built offline atelier',html.length)

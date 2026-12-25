@@ -33,6 +33,8 @@ const assert=require('node:assert/strict')
   await timed('Breeze')
   await click('nav [data-step="1"]')
   await click('[data-act=spin]');await timed('Rotation');await click('[data-act=reset]')
+  await timed('Fitted hem and train')
+  await click('[data-act=pause]')
   for(const preset of ['pallu','border','detail','full']){
     await page.selectOption('#preset',preset,{timeout:4000})
     await page.waitForTimeout(800)

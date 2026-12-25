@@ -82,7 +82,7 @@ fs.mkdirSync('qa-output',{recursive:true})
    assert((await page.textContent('.gallery')).includes('Twin Lotus'))
    await click('#cancelArt')
    if(!mobile){
-    const grey=await hash()
+    const priorFitting=await hash()
     await act('cloth')
     const seen=new Set()
     for(let i=0;i<4;i++){
@@ -90,7 +90,7 @@ fs.mkdirSync('qa-output',{recursive:true})
      seen.add(await hash());await shot('fit'+i)
     }
     assert.equal(seen.size,4)
-    await act('form');assert.equal(await hash()===grey,true)
+    await act('form');assert.notEqual(await hash(),priorFitting)
     await act('reset');await page.locator('#scene').focus()
     for(let i=0;i<8;i++)await page.keyboard.press('ArrowRight')
     await shot('back')

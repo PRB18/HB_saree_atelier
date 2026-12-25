@@ -106,7 +106,7 @@ for(const mode of ['desktop','mobile','fallback']){
  await page.waitForSelector('dialog',{state:'hidden'})
  assert.equal(await page.textContent('#panel h1'),'Virtual fitting')
  await act('print');await page.waitForFunction(()=>window._printed===1)
- assert.equal(await page.locator('#paper .listline').count(),12)
+ assert.equal(await page.locator('#paper .listline').count(),14)
  if(!mobile){
   await page.emulateMedia({media:'print'});await page.setViewportSize({width:701,height:1010});await shot('print')
   const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,path:'qa-output/check.pdf'})

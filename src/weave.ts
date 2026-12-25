@@ -129,8 +129,44 @@ function vine(c:C,w:number,h:number){
   leaf(c,x,h/2+sin(2*PI*x/w)*h*.24,j%2?.91:-2.3,h/123)
  }
 }
+// Four linear channels per tile. RG hold relief gradients, B is metal
+// coverage, and A controls roughness. Antialias before differentiating.
 function texture(c:C){
- const t=new T.CanvasTexture(c.canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.flipY=false;t.anisotropy=4;t.needsUpdate=true;return t
+ const w=Math.round(c.canvas.width*(c.canvas.width===1024?.5:c.canvas.width===1152?7/12:.625))
+ const h=Math.round(w*c.canvas.height/c.canvas.width)
+ const out=canvas(w,h)
+ out.imageSmoothingQuality='high'
+ out.fillStyle='black';out.fillRect(0,0,w,h);out.drawImage(c.canvas,0,0,w,h)
+ const img=out.getImageData(0,0,w,h).data
+ const packed=new Uint8Array(w*h*4)
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const k=4*(i+j*w),m=img[k]
+  packed[k]=128+Math.round(.46*(img[i?k-4:k+4*(w-1)]-img[i<w-1?k+4:k-4*(w-1)]))
+  packed[k+1]=128+Math.round(.46*(img[j?k-4*w:k+4*w*(h-1)]-img[j<h-1?k+4*w:k-4*w*(h-1)]))
+  packed[k+2]=m
+  packed[k+3]=Math.round(158-.31*m+9*Math.sin(2*Math.PI*(i*5+j*3)/16))
+ }
+ return repeatMap(packed,w,h)
+}
+function repeatMap(bytes:Uint8Array<ArrayBuffer>,w:number,h:number){
+ const t=new T.DataTexture(bytes,w,h,T.RGBAFormat)
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
+ t.generateMipmaps=true;t.needsUpdate=true
+ return t
+}
+// One 32 mm sample of interlaced yarn. Opposing crowns alternate at
+// warp/weft crossings. The UV domain is common to both models.
+export function yarn(){
+ const n=128,bytes=new Uint8Array(n*n*4)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const k=4*(i+n*j),x=i*Math.PI/2,y=j*Math.PI/2
+  const twist=Math.cos(x*.5)*Math.cos(y*.5)
+  bytes[k]=128+Math.round(74*Math.sin(x+.18*Math.sin(y))*(.68+.29*twist))
+  bytes[k+1]=128+Math.round(69*Math.sin(y+.21*Math.sin(x))*(.71-.29*twist))
+  bytes[k+2]=128+Math.round(42*twist+21*Math.cos(x)+21*Math.cos(y)+10*Math.sin(13*i+j))
+  bytes[k+3]=128+Math.round(57*Math.sin(y+x*.5)+12*Math.sin(i*2+j*5))
+ }
+ return repeatMap(bytes,n,n)
 }
 function drawStroke(c:C,s:Stroke,col:string){
  const a=s.points
@@ -208,6 +244,25 @@ export function patterns(d:Design){
  // Extra weft in the pallu. Repeated medallions and fine bands.
  for(const x of [0,8,21,64,72,306,316,357,372,380]){
   p.fillStyle='#fff';p.fillRect(x,0,x===21||x===316?13:3,512)
+ }
+ if(d.pallu===1){
+  for(let i=0;i<11;i++){
+   p.fillStyle=i%2?'#bbb':'#fff'
+   p.fillRect(81+20*i,0,i%2?4:11,512)
+   for(let k=0;k<16;k++)dot(p,96+20*i,k*32+16,3)
+  }
+  return [texture(m),texture(b),texture(p)]
+ }
+ if(d.pallu===2){
+  for(let i=0;i<=4;i++)for(let j=-1;j<=8;j++){
+   p.save();p.translate(94+i*48,32+j*64+(i%2)*32)
+   p.strokeStyle='#fff';p.lineWidth=2
+   path(p,'M0 -32L24 0L0 32L-24 0Z M0 -25L18 0L0 25L-18 0Z')
+   if(plain)flower(p,0,0,.63)
+   else printTile(p,stamp,d,0,0,16)
+   p.restore()
+  }
+  return [texture(m),texture(b),texture(p)]
  }
  if(plain)return [texture(m),texture(b),texture(p)]
  for(let j=0;j<8;j++){

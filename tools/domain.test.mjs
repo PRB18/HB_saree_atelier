@@ -40,9 +40,9 @@ test('Older consultations retain garment fields only',()=>{
 })
 test('Summary reflects selected colours, motif and finishing',()=>{
  const d=empty().design
- assert.deepEqual(selected(d),['Banarasi','Peacock teal','Buti','Classic border','Gold zari'])
+ assert.deepEqual(selected(d),['Banarasi','Peacock teal','Buti','Classic border','Gold zari','Medallion pallu','Self blouse'])
  assert.equal(colourName('#eebbaa'),'#EEBBAA')
- assert.deepEqual(selected({...d,fabric:2,motif:2,border:0,zari:1}),['Chanderi','Peacock teal','Lotus','Fine border','Silver zari'])
+ assert.deepEqual(selected({...d,fabric:2,motif:2,border:0,zari:1}),['Chanderi','Peacock teal','Lotus','Fine border','Silver zari','Medallion pallu','Self blouse'])
 })
 import {placeForm} from '../src/drape.ts'
 import {Group,Mesh,BoxGeometry} from 'three'

@@ -1,5 +1,5 @@
 import {editMotif,thumbnail} from './editor'
-import {fabrics,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
+import {fabrics,pallus,blouses,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
 import {printTile,tile,swatch,canvas} from './weave'
 import {viewer} from './view'
 
@@ -62,7 +62,7 @@ function refresh(){
  $('.tag').hidden=switchable
  $('[data-act=cloth]').setAttribute('aria-pressed',String(!form))
  $('[data-act=form]').setAttribute('aria-pressed',String(form))
- $('[data-act=pause]').hidden=form
+ $('[data-act=pause]').hidden=false
  if(failed)fallback()
  else view?.update(b,form)
 }
@@ -74,7 +74,7 @@ function options(key:keyof Design,names:readonly string[],type:string){
 }
 function sync(){
  const d=b.design
- all('button[data-key]').forEach(e=>e.setAttribute('aria-pressed',String(String(d[e.dataset.key as keyof Design])===e.dataset.val)))
+ all('button[data-key]').forEach(e=>e.setAttribute('aria-pressed',String(String(d[e.dataset.key as keyof Design]??0)===e.dataset.val)))
  all('button[data-key=motif]').forEach(el=>{
   if(d.art||d.motif>3)el.setAttribute('aria-pressed',String(el.dataset.current==='yes'))
  })
@@ -94,7 +94,7 @@ function design(){
  '<label class="picker" title="Custom colour">'+icon('plus')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'+
  '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">Browse all '+motifs.length+' motifs</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
  '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
- '<details class="field"><summary>Border &amp; zari<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment')+'</div></details>'
+ '<details class="field"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment')+'<p>Pallu</p>'+options('pallu',pallus,'segment')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+'</div></details>'
  const d=b.design
  const extra=d.motif>3||!!d.art
  all('.motif canvas').forEach((c,i)=>{
@@ -141,13 +141,13 @@ function validate(scroll:boolean){
 const line=(k:string,v:string)=>'<div class="listline"><span>'+k+'</span><strong>'+safe(v)+'</strong></div>'
 function brief(forPaper=false){
  const d=b.design
- return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border])+line('Zari',finishes[d.zari])
+ return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border])+line('Zari',finishes[d.zari])+line('Pallu',pallus[d.pallu??0])+line('Blouse weave',blouses[d.blouse??0])
 }
 const sizes=()=>fields.map(([k,name])=>line(name,display(b.dims[k],b.unit)+' '+b.unit)).join('')
 function review(){
  panel.innerHTML='<h1>Virtual fitting</h1><p class="sub">'+(b.name?safe(b.name)+' · ':'')+'Nivi drape</p><div class="fit-summary">'+brief()+'</div>'+
  '<details class="field"><summary>Garment details<span class="hair">'+b.unit+'</span>'+icon('down')+'</summary>'+sizes()+'</details>'+
- '<p class="note">This fixed form shows the drape in grey clay. Your design and garment details are recorded separately.</p>'+
+ '<p class="note">The design is shown on a fixed display form. Your measurements are saved for the atelier.</p>'+
  '<div class="row field"><button data-step="0" class="link">Edit design</button><button data-step="1" class="link">Edit details</button></div>'+
  '<button data-act="export" class="link field">'+icon('download')+'Download consultation file</button>'
 }
@@ -235,6 +235,10 @@ function importFile(){
    const json=JSON.parse(await file.text()),d=json.consultation as Brief
    if(json.format!=='HB-1'||!d.dims||Array.isArray(d.dims)||typeof d.dims!=='object'||typeof d.design.colour!=='string'||!['cm','in'].includes(d.unit)||![d.name,d.contact,d.occasion,d.notes].every(s=>typeof s==='string'&&s.length<=1500)||!/^#[a-f0-9]{6}$/i.test(d.design.colour))throw Error()
    for(const k of ['fabric','motif','zari','border'] as const)if(!Number.isInteger(d.design[k])||d.design[k]<0||d.design[k]>(k==='border'?2:k==='motif'?motifs.length-1:3))throw Error()
+   for(const k of ['blouse','pallu'] as const){
+    const i=d.design[k]??0
+    if(!Number.isInteger(i)||i<0||i>2)throw Error()
+   }
    if(d.design.art!==undefined&&!validArt(d.design.art))throw Error()
    for(const v of Object.values(d.dims))if(!Number.isFinite(v))throw Error()
    replace(d)
