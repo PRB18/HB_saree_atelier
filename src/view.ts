@@ -33,7 +33,8 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const textile=handloom(air,dress,renderer.capabilities.getMaxAnisotropy())
  const floor=footprint(dress.getObjectByName('Saree') as T.Mesh)
  dress.add(floor)
- let fit=false,disposing=false,active=true,zoom=1,theta=0,tilt=0,spin=false,frame=0,last=0,dirty=true
+ let fabricSpin=!reduced.matches
+ let fit=false,disposing=false,active=true,zoom=1,theta=0,tilt=0,spin=fabricSpin,frame=0,last=0,dirty=true
  let detail=false,panX=0,panY=0
  const detailButton=document.querySelector<HTMLButtonElement>('[data-act=detail]')!
  const hint=document.querySelector<HTMLElement>('.hint')!
@@ -140,7 +141,11 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  function invalidate(){dirty=true;if(!frame&&!disposing&&active&&!document.hidden)frame=requestAnimationFrame(loop)}
  function update(b:Brief,mannequin:boolean){
    textile.update(b.design,mannequin)
-   if(fit!==mannequin){fit=mannequin;theta=0;tilt=0;spin=false;textile.motion.rest();textile.hanging.rest();focusDetail(false)}
+   if(fit!==mannequin){
+    if(!fit)fabricSpin=spin
+    fit=mannequin;theta=0;tilt=0;spin=!fit&&fabricSpin
+    textile.motion.rest();textile.hanging.rest();focusDetail(false)
+   }
    el.parentElement!.classList.toggle('fitted',fit)
    dress.visible=fit;air.visible=!fit
    shadow.classList.toggle('small',fit);project();invalidate()
@@ -192,8 +197,9 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const io=new IntersectionObserver(([entry])=>{active=entry.isIntersecting;last=0;invalidate()});io.observe(el)
  const ro=new ResizeObserver(resize);ro.observe(el)
  document.addEventListener('visibilitychange',()=>{last=0;invalidate()},opts)
- reduced.addEventListener('change',()=>{autoWind=!reduced.matches;textile.motion.rest();textile.hanging.rest();spin=false;notify(zoom,false);invalidate()},opts)
+ reduced.addEventListener('change',()=>{autoWind=!reduced.matches;textile.motion.rest();textile.hanging.rest();fabricSpin=spin=false;notify(zoom,false);invalidate()},opts)
  camera.position.set(0,0,7);camera.lookAt(0,0,0);resize()
+ notify(targetZoom,spin)
  function dispose(){
   disposing=true;abort.abort();cancelAnimationFrame(frame);io.disconnect();ro.disconnect()
   stage.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
