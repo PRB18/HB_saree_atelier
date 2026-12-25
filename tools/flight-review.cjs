@@ -44,15 +44,17 @@ const W=1536,H=780
      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);n++
     }
     const top=x=>{for(let y=0;y<c.height;y++)if(b[(y*c.width+x)*4+3]>128)return y;return -1}
-    const dip=top(768)-.5*(top(84)+top(1452))
+    // Sample just inside both grips, avoiding the slanted cut and tassels.
+    const dip=top(768)-.5*(top(98)+top(1436))
     return {x0,x1,y0,y1,n,dip}
    })
    console.log(name,measure)
    const endOn=longitude%180===90
    assert(measure.n>(endOn?13000:32000),'Fabric missing at '+name)
    if(name!=='pallu')assert(measure.x0>5&&measure.y0>5&&measure.x1<W-6&&measure.y1<H-6,'Frame clipped at '+name)
-   if(name==='orbit-0')assert(measure.dip>50&&measure.dip<75,'Expected a shallow central sag')
-   if(name==='top'||name==='underside')assert(measure.y1-measure.y0>74&&measure.y1-measure.y0<100)
+   if(name==='orbit-0')assert(measure.dip>65&&measure.dip<82,'Expected Stage A central sag')
+   // The 0.613 m Stage A depth projects to about 156 px at 1536 / 6.04 px/m.
+   if(name==='top'||name==='underside')assert(measure.y1-measure.y0>145&&measure.y1-measure.y0<170)
    if(endOn)assert(measure.x1-measure.x0>(zoom?130:108))
    const file=name+'.png'
    await page.screenshot({path:join(dir,file)})
@@ -63,6 +65,13 @@ const W=1536,H=780
   await pose('underside','Underside',0,-90)
   await pose('edge','Edge   /   Pallu end at 120%',90,0,1)
   await pose('pallu','Pallu   /   Bound fringe')
+  await pose('orbit-337.5','337.5°   /   Near front',337.5)
+  await page.selectOption('#preset','detail')
+  await page.mouse.move(W*.25,H*.5);await page.mouse.down()
+  await page.mouse.move(W*6,H*.5,{steps:5});await page.mouse.up()
+  await settle()
+  await page.screenshot({path:join(dir,'fringe.png')})
+  items.push({file:'fringe.png',label:'Knot line and free strands'})
   // Capture a real release and its settled pose at the same orientation.
   await act('reset')
   await act('pause')
@@ -90,7 +99,7 @@ const W=1536,H=780
   await board.goto(pathToFileURL(join(dir,'Review.html')).href)
   for(const [name,indices,cols] of [
     ['Orbit',[0,1,2,3,4,5,6,7],2],['Profiles',[8,9,10,11],2],
-    ['Nine views',[0,8,9,10,4,1,11,12,13],3]]){
+    ['Nine views',[0,1,2,3,4,5,6,7,12],3]]){
    const data=await board.evaluate(async([indices,cols])=>{
     const w=cols===3?580:740,h=cols===3?295:376,g=12,bar=41
     const c=document.createElement('canvas')

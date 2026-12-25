@@ -5,6 +5,7 @@ const assert=require('node:assert/strict')
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--enable-unsafe-swiftshader']})
  try{
+  console.log('Chrome',browser.version())
   for(const mobile of [false,true]){
    const viewport=mobile?{width:390,height:844}:{width:1440,height:900}
    const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?2:1,offline:true,reducedMotion:'no-preference'})
@@ -35,16 +36,22 @@ const assert=require('node:assert/strict')
    })
    await act('spin')
    await page.waitForTimeout(550)
-   const perf=await page.evaluate(async()=>{
+   const measure=()=>page.evaluate(async()=>{
     const gl=document.querySelector('#scene').getContext('webgl2')
     const gpu=gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
     window.framesDrawn=[]
     await new Promise(r=>setTimeout(r,2400))
     const times=window.framesDrawn
     const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
-    return {gpu,fps:Math.round((times.length-1)*1000/(times.at(-1)-times[0])),p95:gaps[Math.floor(.95*gaps.length)]}
+    return {gpu,buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],frames:times.length,fps:Math.round((times.length-1)*1000/(times.at(-1)-times[0])),p95:gaps[Math.floor(.95*gaps.length)]}
    })
-   console.log(viewport,perf);assert(Number.isFinite(perf.fps)&&perf.fps>0)
+   for(const expanded of [false,true]){
+    if(expanded){await act('full');await page.waitForTimeout(650)}
+    const perf=await measure()
+    console.log(viewport,expanded?'expanded':'standard',perf)
+    assert(Number.isFinite(perf.fps)&&perf.fps>0)
+   }
+   await act('full')
    await act('reset')
    const canvas=page.locator('#scene')
    const b=await canvas.boundingBox()
@@ -56,12 +63,18 @@ const assert=require('node:assert/strict')
    const inFlight=await image()
    await page.waitForTimeout(390)
    assert(inFlight!==await image(),'cloth froze as soon as the orbit stopped')
-   await page.waitForFunction(()=>window.framesDrawn.length>0&&performance.now()-window.framesDrawn.at(-1)>270,null,{timeout:14000})
+   await page.waitForTimeout(6500)
    const final=await image()
-   await page.waitForTimeout(330)
-   assert(final===await image(),'continued movement at rest')
+   await page.waitForTimeout(660)
+   assert(final!==await image(),'missing ambient motion after the turn settled')
    await act('pause')
+   await page.waitForTimeout(160)
+   const frozen=await image()
+   await page.waitForTimeout(330)
+   assert(frozen===await image(),'pause changed the pose')
+   assert(await page.evaluate(()=>performance.now()-window.framesDrawn.at(-1)>240),'still drawing on pause')
    await act('reset')
+   await page.waitForTimeout(150)
    const still=await image()
    await page.waitForTimeout(300)
    assert(still===await image(),'pause failed')
@@ -74,7 +87,7 @@ const assert=require('node:assert/strict')
      else assert.notEqual(pick===still,true,name)
     }
    }
-   console.log('Live turn, lag after release, sleep and pause passed')
+   console.log('Live turn, lag after release, ambient wave, pause and reset passed')
    assert.deepEqual(errors,[])
    await page.close()
   }

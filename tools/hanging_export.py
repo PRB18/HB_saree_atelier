@@ -2,11 +2,18 @@
 from pathlib import Path
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
-import bpy,sys,numpy as np
+import bpy,sys,hashlib,numpy as np
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(__file__).resolve().parents[1]/'qa-output'/args[0]
-out.mkdir(exist_ok=True)
-p=np.load(out.parent/args[1]/(args[2]+'.npy'))
+out.mkdir(parents=True,exist_ok=True)
+locked='--stage-a' in args
+if locked:
+ source=Path(__file__).with_name('stage-a-f342.npy')
+ assert hashlib.sha256(source.read_bytes()).hexdigest()=='84b34cd08004bfce28f560554098bafde7b31a1a0b79f7189c4604b4c9eed684', 'Stage A snapshot changed'
+else:
+ source=out.parent/args[1]/(args[2]+'.npy')
+snapshot=np.load(source)
+p=snapshot
 nx,ny=p.shape[0]-1,p.shape[1]-1
 print('Warp / weft neutral axis lengths')
 for axis,length in enumerate((5.5,1.15)):
@@ -17,7 +24,9 @@ def expand(p,d):
  k=.0035*(len(p)-1)/d
  return np.concatenate([p[:1],p[:1]*(1-k)+p[1:2]*k,p[1:-1],p[-1:]*(1-k)+p[-2:-1]*k,p[-1:]])
 x,y=np.indices((nx+1,ny+1))
-q=expand(expand(np.concatenate((p,np.stack([x/nx,y/ny],-1)),axis=2),5.5).swapaxes(0,1),1.15).swapaxes(0,1)
+q=np.concatenate((p,np.stack([x/nx,y/ny],-1)),axis=2)
+if not locked:
+ q=expand(expand(q,5.5).swapaxes(0,1),1.15).swapaxes(0,1)
 p=q[:,:,:3].copy();uv=q[:,:,3:].copy()
 p-=.5*(p.max((0,1))+p.min((0,1)))
 print('centred grips',p[[0,-1],0],flush=True)
@@ -26,7 +35,7 @@ normals=np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0))
 normals/=np.linalg.norm(normals,axis=2)[:,:,None]
 distance=np.minimum.reduce([5.5*uv[:,:,0],5.5*(1-uv[:,:,0]),1.15*uv[:,:,1],1.15*(1-uv[:,:,1])])
 # 0.32 mm body, 0.72 mm doubled selvedge and edge thread.
-half=.00016+.00020*np.clip(1-distance/.004,0,1)
+half=.00016+(0 if locked else .00020)*np.clip(1-distance/.004,0,1)
 half=half[:,:,None]
 n=(nx+1)*(ny+1);p=p.reshape(n,3)
 verts=np.vstack([p+(half*normals).reshape(n,3),p-(half*normals).reshape(n,3)])
@@ -40,7 +49,17 @@ bound=np.column_stack((nextv,wall,wall+n,nextv+n))
 # diagonals can cross in a saddle even when the four corners are separated.
 def split(quads):
  return np.vstack((quads[:,[0,1,2]],quads[:,[0,2,3]]))
-face=split(face)
+if locked:
+ # Mirror the exact grid and tessellation used for the five Stage A cameras.
+ grid=bpy.data.meshes.new('Approved neutral surface')
+ grid.from_pydata(snapshot.reshape(-1,3).tolist(),[],face.tolist())
+ grid.update()
+ grid.calc_loop_triangles()
+ face=np.array([t.vertices[:] for t in grid.loop_triangles])
+ normals=np.array([v.normal[:] for v in grid.vertices]).reshape(nx+1,ny+1,3)
+ verts=np.vstack([p+(half*normals).reshape(n,3),p-(half*normals).reshape(n,3)])
+else:
+ face=split(face)
 faces=np.vstack((face,face[:,::-1]+n,split(bound)))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
@@ -98,6 +117,15 @@ assert np.mean(fv)<-.35
 # glTF splits the sharp seam at the rim. Test adjacency in physical space.
 coords=[v.co[:] for v in o.data.vertices]
 assert len(set(coords))==2*n, 'Lost a vertex during compression'
+if locked:
+ # Match the two skins by their original loom coordinates, independent of Draco order.
+ skins=np.full((2,n,3),np.nan)
+ for loop,tex,tag in zip(o.data.loops,a,tags.data):
+  i=round(tex[0]*nx)*(ny+1)+round((1-tex[1])*ny)
+  skins[int(tag.uv.y<.5),i]=coords[loop.vertex_index]
+ delta=np.linalg.norm(skins.mean(axis=0)-p,axis=1)
+ print('Neutral points',n,'maximum error in micrometres',delta.max()*1e6)
+ assert delta.max()<.00001
 tree=BVHTree.FromPolygons([(x*1000,y*1000,z*1000) for x,y,z in coords],[poly.vertices[:] for poly in o.data.polygons],all_triangles=True)
 points=[{coords[j] for j in poly.vertices} for poly in o.data.polygons]
 hits=[(a,b) for a,b in tree.overlap(tree) if a<b and points[a].isdisjoint(points[b])]

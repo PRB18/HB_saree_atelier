@@ -71,19 +71,36 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
       warp=normalize(warp);
       vec3 weft=cross(normal,warp)* (dot(cross(normal,warp),basis[1])<0.?-1.:1.);
       normal=normalize(normal+warp*relief.x+weft*relief.y);
+      #ifdef HB_FLIGHT
+       // Rotate the thread frame with the relief before evaluating both lobes.
+       warp=normalize(warp-normal*dot(warp,normal));
+       weft=normalize(weft-normal*dot(weft,normal)-warp*dot(weft,warp));
+      #endif
       tbn=mat3(warp,weft,normal);
     `)
     .replace('#include <opaque_fragment>',`
       #ifdef HB_FLIGHT
-       // Broad, dye-tinted fibre scattering at grazing angles. Orthographic view.
-       float rake=1.-abs(normal.z);
-       float satin=pow(max(0.,1.-abs(tbn[0].z)),2.)*rake;
-       vec3 panel=normalize(vec3(-1.25,1.15,2.7)-studioPoint);
-       vec3 halfWay=normalize(panel+vec3(0.,0.,1.));
-       vec2 deviation=vec2(dot(tbn[0],halfWay),dot(tbn[1],halfWay));
-       float bloom=exp(-dot(deviation*deviation,vec2(18.,5.)));
-       outgoingLight*=.86+.14*max(0.,dot(panel,normal));
-       outgoingLight+=diffuseColor.rgb*(.17*rake+.27*satin+.37*bloom)*(1.-.48*reverseFace);
+       // Two long softboxes. The broad dyed silk return runs along the warp,
+       // with a shorter, narrower reflection on the metal-wrapped picks.
+       vec3 key=normalize(vec3(-1.8,2.6,3.6)-studioPoint);
+       vec3 rim=normalize(vec3(1.55,-2.1,2.75)-studioPoint);
+       vec2 k=(normalize(key+vec3(0.,0.,1.))*tbn).xy;
+       vec2 r=(normalize(rim+vec3(0.,0.,1.))*tbn).xy;
+       float spread=clamp(.56/roughnessFactor,.63,1.55);
+       float satin=exp(-dot(k*k,vec2(6.,26.))*spread)
+           +.83*exp(-dot(r*r,vec2(8.,23.))*spread);
+       float glint=exp(-dot(k*k,vec2(42.,13.))*spread)
+           +.68*exp(-dot(r*r,vec2(32.,9.))*spread);
+       float fill=clamp(dot(normal,key),0.,1.);
+       float grazing=1.-abs(normal.z);
+       vec3 silk=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(.004))),.43);
+       vec3 returnLight=mix(silk*(.96*satin+.16*grazing),metalDye*(.57*glint+.16*satin),wire);
+       outgoingLight*=mix(.49+.34*fill,.81+.19*fill,wire);
+       outgoingLight+=returnLight*(1.-.56*reverseFace)*mix(1.,.51,loom.w*2.);
+      #elif defined(HB_FRINGE)
+       float roll=max(0.,dot(normal,normalize(vec3(-.46,.67,.93))));
+       outgoingLight*=.51+.43*roll;
+       outgoingLight+=metalDye*(.27+.55*wire)*pow(roll,9.);
       #endif
       outgoingLight*=mix(.075,1.,pow(clamp(hbAO,0.,1.),1.74));
       #include <opaque_fragment>`)
@@ -124,12 +141,17 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    m.roughness=f.rough;m.sheen=f.sheen;m.anisotropy=f.aniso
    m.sheenColor.copy(colour).lerp(new T.Color('#e4e2db'),.18)
    if(part==='flight'||part==='fringe'){
-    m.specularIntensity=.21
-    m.roughness=f.rough+.15
-    m.sheen=f.sheen*1.24
-    m.sheenRoughness=.78
-    m.anisotropy=f.aniso*1.44
+    m.specularIntensity=.16
+    m.roughness=f.rough+.125
+    m.sheen=f.sheen*1.18
+    m.sheenRoughness=.72
+    m.anisotropy=f.aniso*1.55
     m.sheenColor.copy(colour).lerp(new T.Color('#f8edd8'),.09)
+    if(part==='fringe'){
+     m.color.copy(tint).lerp(colour,.075)
+     m.sheenColor.copy(tint)
+     m.roughness=.44
+    }
    }
    const sheer=(part==='flight'||part==='saree')&&f.veil>0
    if(m.transparent!==sheer){m.transparent=sheer;m.needsUpdate=true}

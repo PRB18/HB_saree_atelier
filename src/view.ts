@@ -124,15 +124,17 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   }
   if(spin){theta+=dt*.46;dirty=true}
   const dx=theta-oldX,dy=tilt-oldY
-  let animate=autoWind
   if(autoWind){
    if(fit)textile.motion.advance(dt,dx,dy,true)
-   else animate=textile.hanging.advance(dt,dx,dy)
+   else{
+    textile.hanging.advance(dt,dx,dy)
+    textile.hanging.breathe(dt)
+   }
    dirty=true
   }
   if(glide||(!fit&&(dx||dy)))project(now)
   if(dirty)draw()
-  if(glide||orbitX||orbitY||targetZoom!==zoom||spin||animate)invalidate()
+  if(glide||orbitX||orbitY||targetZoom!==zoom||spin||autoWind)invalidate()
   else last=0
  }
  function invalidate(){dirty=true;if(!frame&&!disposing&&active&&!document.hidden)frame=requestAnimationFrame(loop)}

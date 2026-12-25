@@ -68,7 +68,7 @@ float alloy,wire,reverseFace,roughMap;
 vec2 relief;
 float clothRoughness(float base){
  #if defined(HB_FLIGHT) || defined(HB_FRINGE)
-  return clamp(mix(base,.48,wire)+.10*reverseFace+.14*(roughMap-.52),.42,.83);
+  return clamp(mix(base,.36,wire)+.12*reverseFace+.21*(roughMap-.52),.29,.85);
  #endif
  return clamp(mix(base,.326,wire)+.12*reverseFace+.175*(roughMap-.52),.23,.84);
 }
@@ -150,8 +150,9 @@ void surface(inout vec4 dye){
   stamp.b=.27;base=.45;
  #elif defined(HB_FRINGE)
   float binding=stripBand(p.x,.255,.365,.012);
-  stamp.b=.055+.85*binding+.29*step(.82,fract(179.*p.y));
-  base=.88+.16*cos(712.*p.y);
+  float bead=stripBand(p.x,.167,.251,.008);
+  stamp.b=.19+.78*binding+.58*bead+.16*step(.68,fract(179.*p.y));
+  base=1.05+.33*cos(2712.*p.y);
  #elif defined(HB_TRAIN)
   stamp.b=.15+.78*stripBand(p.x,.19,.46,.02)+.14*step(.62,fract(9.*p.y));
   base=.72;
@@ -185,9 +186,14 @@ void surface(inout vec4 dye){
   // Longer, duller return floats break up the gold on the back.
   float floats=cos(1478.4*p.y+1.7*crossYarn)*(1.-smoothstep(.001,.004,footprint.y));
   wire=mask*mix(1.,.52+.21*floats+.10*spun,reverseFace);
-  alloy=wire*finish.x*.88;
-  relief=relief*.72+vec2(.023*warpWave,.042*pickWave+.05*reverseFace*floats);
-  zari*=.92+.16*pickWave+.33*spun-.14*reverseFace;
+  // Fine ridges of the wound thread cross the base yarn. The underside
+  // exposes more weft and the returns have a broader, dimmer reflection.
+  float wrap=pickWave*(.73+.27*warpWave);
+  alloy=wire*finish.x;
+  roughMap+=wire*(.32*wrap-.41*spun)+.09*crossYarn;
+  relief=relief*.68+vec2(.023*warpWave,.034*pickWave+.05*reverseFace*floats)
+    +wire*vec2(.064*crossYarn,.103*wrap+.056*spun);
+  zari*=.86+.19*wrap+.37*spun-.13*reverseFace;
   fibre*=1.+reverseFace*(.06*floats+.04*crossYarn);
  #endif
  dye.rgb=mix(fibre,zari,wire)*(1.+slub);

@@ -18,15 +18,26 @@ export function suspension(g:T.BufferGeometry){
  axis.normalize()
  const a=new Float32Array(count*2),velocity=new Float32Array(a.length)
  const uniforms={grip:{value:pins[0]},axisOfFall:{value:axis},stationScale:{value:(count-1)/length},
-  swings:{value:a},threadAngle:{value:0}}
- let response=.79,tipSpeed=0,awake=false,airTime=0
+  swings:{value:a},threadAngle:{value:0},looseAngle:{value:0},breath:{value:new T.Vector2()}}
+ let response=.79,tipSpeed=0,looseSpeed=0,awake=false,airTime=0,time=0
+ function breathe(dt:number){
+  // Keep the tiny ambient wave separate from the decaying drag response.
+  // Ramp from exact rest, without feeding energy into the pendulums.
+  time+=dt
+  const strength=.009*response*T.MathUtils.smoothstep(time,0,1.25)
+  uniforms.breath.value.set(strength*Math.sin(time*1.26),strength*Math.cos(time*1.26))
+ }
+ function settle(){
+  velocity.fill(0);a.fill(0);tipSpeed=looseSpeed=0;awake=false;airTime=0
+  uniforms.threadAngle.value=uniforms.looseAngle.value=0
+ }
  function rest(){
-  velocity.fill(0);a.fill(0);tipSpeed=0;uniforms.threadAngle.value=0;awake=false;airTime=0
+  settle();time=0;uniforms.breath.value.set(0,0)
  }
  function lift(){
-  airTime=3.6
   if(awake)return
-  for(let i=0;i<count;i++)velocity[2*i]=response*(.24-.10*i/(count-1))
+  airTime=1.6
+  for(let i=0;i<count;i++)velocity[2*i]=response*(.062-.024*i/(count-1))
   awake=true
  }
  function advance(dt:number,yaw:number,pitch:number){
@@ -58,19 +69,24 @@ export function suspension(g:T.BufferGeometry){
    const tip=uniforms.threadAngle
    tipSpeed+=h*(-114*tip.value-5.6*tipSpeed-11*velocity[1])-(yaw+pitch)*3/steps
    tip.value=T.MathUtils.clamp(tip.value+h*tipSpeed,-.49,.49)
+   const loose=uniforms.looseAngle
+   looseSpeed+=h*(-78*loose.value-3.65*looseSpeed-8*velocity[1])-(yaw+.62*pitch)*2.6/steps
+   loose.value=T.MathUtils.clamp(loose.value+h*looseSpeed,-.46,.46)
    for(let l=0;l<a.length;l++)a[l]=T.MathUtils.clamp(a[l]+h*velocity[l],-.28,.28)
   }
   if(!airTime&&Math.abs(tipSpeed)+Math.abs(uniforms.threadAngle.value)<.002&&
-    a.every((value,i)=>Math.abs(value)+Math.abs(velocity[i])<.00023))rest()
+    Math.abs(looseSpeed)+Math.abs(uniforms.looseAngle.value)<.002&&
+    a.every((value,i)=>Math.abs(value)+Math.abs(velocity[i])<.00023))settle()
   return awake
  }
- return {uniforms,rest,lift,advance,setFabric(x:number){response=x}}
+ return {uniforms,rest,lift,advance,breathe,setFabric(x:number){response=x}}
 }
 
 export const swingShader=`
 #if defined(HB_FLIGHT) || defined(HB_FRINGE)
  uniform vec3 grip,axisOfFall;
- uniform float stationScale,threadAngle;
+ uniform float stationScale,threadAngle,looseAngle;
+ uniform vec2 breath;
  uniform vec2 swings[${count}];
  vec3 turn(vec3 d,float c,float s){
   return d*c+cross(axisOfFall,d)*s+axisOfFall*dot(axisOfFall,d)*(1.-c);
@@ -88,6 +104,11 @@ export const swingShader=`
   vec2 angles=a+f*(left+f*(B+f*A));
   vec2 slope=stationScale*(left+f*(2.*B+f*3.*A));
   if(column==0.||column==${count-1}.)slope=vec2(0.);
+  // Analytic derivative keeps the normal field in phase with the folds.
+  vec2 phase=along*1.39+vec2(0.,-.44);
+  vec2 wave=breath.x*cos(phase)-breath.y*sin(phase);
+  angles+=wave*vec2(.52,1.);
+  slope-=1.39*(breath.x*sin(phase)+breath.y*cos(phase))*vec2(.52,1.);
   float t=clamp(length(r)/1.55,0.,1.);
   float angle=mix(angles.x,angles.y,t*t*(3.-2.*t));
   vec3 grad=axisOfFall*mix(slope.x,slope.y,t*t*(3.-2.*t))+
@@ -97,8 +118,12 @@ export const swingShader=`
   n=normalize(turn(n-grad*dot(n,cross(axisOfFall,r)),c,s));
   vec3 movement=turn(r,c,s)-r;
   #ifdef HB_FRINGE
-   float lag=threadAngle*(.88+.12*cos(uv.y*57.));
-   movement+=turn(vec3(0.,1.-cos(lag),-sin(lag)),c,s)*(.083*uv.x*uv.x);
+   // Vary the two pendulum modes by bundle, keeping the three roots fixed.
+   float group=cos(uv.y*57.);
+   float lag=mix(threadAngle,looseAngle,.51+.43*group)+wave.y*1.7;
+   float side=.28*lag+.22*(looseAngle-threadAngle)*group+breath.x*(1.+group);
+   vec3 tip=vec3(sin(side),1.-cos(lag)*cos(side),-sin(lag));
+   movement+=turn(tip,c,s)*(.083*uv.x*uv.x);
   #endif
   return movement;
  }
