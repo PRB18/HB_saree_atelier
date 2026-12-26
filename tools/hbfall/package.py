@@ -1,0 +1,145 @@
+"""Pack the editable static asset and a neutral, binary glTF 2.0 model."""
+import bpy,os,json,struct,numpy as np
+from pathlib import Path
+from mathutils.bvhtree import BVHTree
+root=Path(os.environ['FIG'])
+out=Path(__file__).resolve().parents[2]/'studies/hbfall'
+out.mkdir(exist_ok=True,parents=True)
+bpy.context.preferences.filepaths.file_preview_type='NONE'
+bpy.context.preferences.filepaths.save_version=0
+scene=bpy.context.scene
+def load(name):
+    im=bpy.data.images.load(str(root/name))
+    im.colorspace_settings.name='Non-Color'
+    im.pack()
+    return im
+ao=load('AO.png')
+relief=load('Relief.png')
+group=bpy.data.node_groups.new('glTF Material Output','ShaderNodeTree')
+group.interface.new_socket(name='Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')
+group.nodes.new('NodeGroupInput')
+group.nodes.new('NodeGroupOutput')
+bpy.ops.object.select_all(action='DESELECT')
+mats=set()
+for o in scene.objects:
+    if o.type!='MESH' or o.name=='Floor': continue
+    o.select_set(True)
+    mats.update(o.data.materials)
+    o.data.uv_layers.active_index=0
+    o.data.uv_layers[0].active_render=True
+for mat in mats:
+    tree=mat.node_tree
+    bs=tree.nodes.get('Principled BSDF')
+    link=tree.links.new
+    # The glTF exporter writes tint independently of the Blender weight.
+    # Scale the neutral retroreflection so dark swatches stay dark.
+    if mat.name!='mannequin_body':
+        bs.inputs['Sheen Tint'].default_value=(.16,.16,.16,1.)
+    def tex(im,channel,y):
+        src=tree.nodes.new('ShaderNodeUVMap')
+        src.uv_map=channel
+        src.location=(-1020,y)
+        img=tree.nodes.new('ShaderNodeTexImage')
+        img.image=im
+        img.location=(-765,y)
+        link(src.outputs[0],img.inputs[0])
+        return img.outputs[0]
+    slot=tree.nodes.new('ShaderNodeGroup')
+    slot.node_tree=group
+    slot.location=(-384,400)
+    link(tex(ao,'Bake',400),slot.inputs['Occlusion'])
+    if mat.name!='mannequin_body':
+        norm=tree.nodes.new('ShaderNodeNormalMap')
+        norm.uv_map='Loom'
+        norm.location=(-425,-45)
+        norm.inputs['Strength'].default_value=1.07 if mat.name.startswith('saree_') else .24
+        link(tex(relief,'Loom',-45),norm.inputs['Color'])
+        link(norm.outputs[0],bs.inputs['Normal'])
+bpy.context.view_layer.objects.active=scene.objects['Saree']
+scene.camera.data.type='PERSP'
+scene.camera.data.lens=50
+scene.camera.data.sensor_fit='VERTICAL'
+scene.camera.data.sensor_height=24.
+from mathutils import Vector
+c=Vector((.065,.03,.875))
+scene.camera.location=c+Vector((1.12,-4.04,.31))
+scene.camera.rotation_euler=(c-scene.camera.location).to_track_quat('-Z','Y').to_euler()
+scene.render.resolution_x=1100
+scene.render.resolution_y=1780
+scene.render.resolution_percentage=100
+scene.cycles.samples=64
+scene.cycles.use_denoising=True
+scene.cycles.denoiser='OPENIMAGEDENOISE'
+scene.render.filepath='//Nivi.png'
+for screen in bpy.data.screens:
+    for a in screen.areas:
+        if a.type=='VIEW_3D':
+            r=a.spaces.active.region_3d
+            r.view_distance=2.55
+            r.view_location=(.055,0,.865)
+            r.view_rotation=scene.camera.rotation_euler.to_quaternion()
+            r.view_perspective='ORTHO'
+for collection in (bpy.data.materials,bpy.data.images):
+    for item in list(collection):
+        if item.users==0:collection.remove(item)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'Nivi.blend'),compress=True)
+dest=out/'Nivi.glb'
+bpy.ops.export_scene.gltf(filepath=str(dest),export_format='GLB',use_selection=True,
+    export_texcoords=True,export_normals=True,export_yup=True,export_animations=False,
+    export_extras=True,export_cameras=False,export_lights=False,export_image_format='AUTO',
+    export_draco_mesh_compression_enable=True,export_draco_mesh_compression_level=7,
+    export_draco_position_quantization=21,export_draco_texcoord_quantization=20,
+    export_draco_normal_quantization=14)
+raw=dest.read_bytes()
+n=int.from_bytes(raw[12:16],'little')
+spec=json.loads(raw[20:20+n])
+print('images',spec.get('images'),flush=True)
+print('extensions',spec.get('extensionsUsed'),flush=True)
+for m in spec['materials']:
+    print(m['name'],m.get('doubleSided'),m.get('occlusionTexture'),m.get('normalTexture'),m.get('extensions'),flush=True)
+    assert m['pbrMetallicRoughness'].get('baseColorFactor',[1]*4)==[1]*4
+    assert m['occlusionTexture']['texCoord']==1
+    assert 'baseColorTexture' not in m['pbrMetallicRoughness']
+    if m['name'].startswith('saree_'):
+        assert m['doubleSided'] and 'KHR_materials_sheen' in m['extensions']
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=str(dest))
+obs=[o for o in bpy.context.scene.objects if o.type=='MESH']
+assert len(obs)==8 and not bpy.data.actions
+total=0
+trees={}
+for obj in obs:
+    data=obj.data
+    assert len(data.uv_layers)==2
+    pts=np.array([obj.matrix_world@v.co for v in data.vertices])
+    triangles=np.array([f.vertices[:] for f in data.polygons])
+    total+=len(triangles)
+    trees[obj.name]=BVHTree.FromPolygons(pts.tolist(),triangles.tolist(),all_triangles=True)
+    if obj.name=='Saree':
+        assert len(triangles)==57408
+        uv=np.array([u.uv[:] for u in data.uv_layers[0].data]).reshape(-1,3,2)
+        flat=(uv[:,1:]-uv[:,:1])*[5.5,1.15]
+        xyz=pts[triangles]
+        jac=np.linalg.solve(flat,xyz[:,1:]-xyz[:,:1])
+        stretch=np.linalg.svd(jac,compute_uv=False)
+        print('Principal scale median, p95, peak',np.percentile(stretch[:,0],[50,95,100]))
+        print('Minor scale min, p5, median',np.percentile(stretch[:,1],[0,5,50]))
+        det=np.linalg.det(uv[:,1:]-uv[:,:1])
+        print('uv0 area, inverted, floor',det.sum()/2,(det<=0).sum(),pts[:,2].min())
+        assert np.all(det>0) and abs(det.sum()*.5-1)<1.e-5 and abs(pts[:,2].min())<.00001
+        # Adjacent faces may have split vertex indices at glTF material seams.
+        lut=np.zeros((len(pts),2))
+        lut[triangles.ravel()]=uv.reshape(-1,2)
+        _,weld=np.unique(np.rint(lut*[368,78]),axis=0,return_inverse=True)
+        print('Welded',len(np.unique(weld)),flush=True)
+        faces=weld[triangles]
+        tree=trees[obj.name]
+        crossing=[(i,j) for i,j in tree.overlap(tree) if i<j and not set(faces[i])&set(faces[j])]
+        print('Self intersections',len(crossing),crossing[:4])
+        assert len(np.unique(weld))==369*79 and not crossing
+assert total<150000
+for name,b in trees.items():
+    if name!='Saree':
+        print('Cloth vs',name,len(b.overlap(trees['Saree'])))
+        assert not b.overlap(trees['Saree'])
+print('Total',total,'size',dest.stat().st_size,'meshes',len(obs),flush=True)
