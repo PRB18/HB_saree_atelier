@@ -3,9 +3,9 @@ import * as T from 'three'
 type Point={v:number;p:T.Vector3}
 // Individual bundles share one draw. Two groups of warp ends meet at each
 // knot, turn down under gravity and open into strands below its binding.
-export function hangingKnots(edge:Point[]){
+export function hangingKnots(edge:Point[],count:number,style:number){
  const pos:number[]=[],uv:number[]=[],contact:number[]=[],idx:number[]=[]
- const count=29,strands=30
+ const strands=style===1?24:30,flared=style===1
  function pick(v:number){
   const i=Math.max(1,edge.findIndex(x=>x.v>=v))
   const a=edge[i-1],b=edge[i]
@@ -50,19 +50,19 @@ export function hangingKnots(edge:Point[]){
   thread(v,12,[[drop(-.003),.002,.16],[knot,.0059,.19],[drop(.003),.0071,.214],[drop(.006),.0059,.235],
    [drop(.008),.0045,.255],[drop(.009),.0061,.27],[drop(.011),.0065,.29],
    [drop(.012),.0059,.31],[drop(.014),.0066,.34],[drop(.016),.0054,.37]])
-  const length=.078+.005*Math.sin(i*15)+.003*Math.cos(i*4)
+  const length=[.078,.051,.107][style]+.005*Math.sin(i*15)+.003*Math.cos(i*4)
   for(let j=0;j<strands;j++){
    const a=j*2.4+3*i
    const radius=Math.sqrt((j+.5)/strands)
    const delta=fan.clone().multiplyScalar(Math.cos(a)*radius).addScaledVector(depth,Math.sin(a)*radius*.68)
    const tip=length+.006*Math.cos(a*4)+.004*Math.sin(i*7+j)
-   const r=.00225-.00132*radius
+   const r=(flared?.00265:.00225)-.00132*radius
    const curl=.0026*Math.sin(5*a)
    thread(v+.00038*(j-15),4,[[drop(.014).addScaledVector(delta,.004),.00132,.33],
     [drop(.024).addScaledVector(delta,.007),r,.47],
-    [drop(.044).addScaledVector(delta,.0095).addScaledVector(fan,curl),r,.70],
-    [drop(tip-.011).addScaledVector(delta,.012).addScaledVector(fan,curl*.6),r*.78,.89],
-    [drop(tip).addScaledVector(delta,.014+.003*Math.cos(a*9)).addScaledVector(fan,-curl),.00031,1]])
+    [drop(length*.56).addScaledVector(delta,flared?.011:.0095).addScaledVector(fan,curl),r,.70],
+    [drop(tip-.009).addScaledVector(delta,flared?.016:.012).addScaledVector(fan,curl*.6),r*.78,.89],
+    [drop(tip).addScaledVector(delta,(flared?.018:.014)+.003*Math.cos(a*9)).addScaledVector(fan,-curl),flared?.00093:.00031,1]])
   }
  }
  const mesh=new T.BufferGeometry()

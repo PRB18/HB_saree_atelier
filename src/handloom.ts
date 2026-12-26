@@ -5,6 +5,8 @@ import {patterns,yarn} from './weave'
 import {grainVertex,silkPixel} from './silk'
 import {inertia} from './wind'
 import {kuchu} from './kuchu'
+import {chart,defaultEdge} from './edge'
+import {panelMap} from './brocade'
 
 // Ordered as in domain.ts. Opacity affects free layers only, never the lining.
 const fabrics=[
@@ -36,6 +38,8 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   ...motion.uniforms,...hanging.uniforms,
   jacquard:{value:null as T.Texture|null},selvedge:{value:null as T.Texture|null},
   brocade:{value:null as T.Texture|null},yarnMap:{value:grain},
+  endpiece:{value:null as T.Texture|null},rowHeight:{value:0},
+  knotDye:{value:new T.Color()},silkEnds:{value:0},
   metalDye:{value:new T.Color()},loom:{value:new T.Vector4()},finish:{value:new T.Vector3()}
  }
  const materials=new Map<Role,T.MeshPhysicalMaterial>()
@@ -71,7 +75,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
       warp=normalize(warp);
       vec3 weft=cross(normal,warp)* (dot(cross(normal,warp),basis[1])<0.?-1.:1.);
       normal=normalize(normal+warp*relief.x+weft*relief.y);
-      #ifdef HB_FLIGHT
+      #if defined(HB_FLIGHT) || defined(HB_SAREE)
        // Rotate the thread frame with the relief before evaluating both lobes.
        warp=normalize(warp-normal*dot(warp,normal));
        weft=normalize(weft-normal*dot(weft,normal)-warp*dot(weft,warp));
@@ -100,7 +104,15 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
       #elif defined(HB_FRINGE)
        float roll=max(0.,dot(normal,normalize(vec3(-.46,.67,.93))));
        outgoingLight*=.51+.43*roll;
-       outgoingLight+=metalDye*(.27+.55*wire)*pow(roll,9.);
+       outgoingLight+=knotDye*(.27+.55*wire)*pow(roll,9.);
+      #endif
+      #if defined(HB_FLIGHT) || defined(HB_SAREE)
+       // A fine, broken reflection from the raised metal picks. The half
+       // vector moves with the camera and the perturbed cloth normal.
+       vec3 source=normalize(vec3(-.42,.68,.78)+vec3(0.,0.,1.));
+       float fleck=pow(max(0.,dot(normal,source)),94.);
+       outgoingLight*=hbOcclusion;
+       outgoingLight+=metalDye*spark*wire*(.51+3.4*fleck)*(1.-.76*reverseFace);
       #endif
       outgoingLight*=mix(.075,1.,pow(clamp(hbAO,0.,1.),1.74));
       #include <opaque_fragment>`)
@@ -115,9 +127,11 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   g.setAttribute('contact',g.getAttribute('uv1'))
   g.deleteAttribute('uv1')
  }
+ const bundles:{sheet:T.Mesh;fringe:T.Mesh;air:boolean}[]=[]
  for(const [group,air] of [[flight,true],[form,false]] as const){
   const sheet=group.getObjectByName(air?'Flight':'Saree') as T.Mesh
-  const fringe=kuchu(sheet.geometry,air)
+  const fringe=kuchu(sheet.geometry,air,defaultEdge)
+  bundles.push({sheet,fringe,air})
   group.add(fringe)
   group.traverse(o=>{
    if(!(o instanceof T.Mesh))return
@@ -126,14 +140,32 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    attach(o,role)
   })
  }
- let key=''
+ let key='',drawing='',knots='0|1'
  function update(d:Design,onForm:boolean){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
   const tint=uniforms.metalDye.value
   tint.copy(d.zari===3?colour.clone().lerp(new T.Color('#faf8ef'),.19):
-   new T.Color(['#efc37a','#dde1e3','#eb9d71'][d.zari]))
-  uniforms.loom.value.set([.047,.106,.166][d.border],f.spacing*(d.art?.spacing??100)/100,f.grain,f.veil)
-  uniforms.finish.value.set(d.zari===3?.14:.79,d.blouse??0,d.pallu??0)
+   new T.Color(['#edbd68','#dde1e3','#eb9d71','','#bd853f'][d.zari]))
+  const e=d.edge??defaultEdge,shape=chart(d.border,d.pallu??0,e)
+  uniforms.rowHeight.value=shape.height/1000
+  uniforms.knotDye.value.copy(e.match===1?colour:e.match===2?new T.Color(e.contrast):tint)
+  uniforms.silkEnds.value=e.match===0?0:1
+  const style=[e.style,e.density].join('|')
+  for(const {sheet,fringe,air} of bundles){
+   fringe.visible=e.style!==3
+   if(style!==knots&&fringe.visible){
+    const next=kuchu(sheet.geometry,air,e)
+    const geo=next.geometry
+    geo.setAttribute('contact',geo.getAttribute('uv1'))
+    geo.deleteAttribute('uv1')
+    if(next.material instanceof T.Material)next.material.dispose()
+    fringe.geometry.dispose()
+    fringe.geometry=geo
+   }
+  }
+  knots=style
+  uniforms.loom.value.set(shape.rail/1000,f.spacing*(d.art?.spacing??100)/100,f.grain,f.veil)
+  uniforms.finish.value.set(d.zari===3?.14:.79,d.blouse??0,d.zari===4?1:0)
   motion.setFabric(f.wind);hanging.setFabric(f.wind)
   for(const [part,m] of materials){
    if(part==='plaster')continue
@@ -147,18 +179,26 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     m.sheenRoughness=.72
     m.anisotropy=f.aniso*1.55
     m.sheenColor.copy(colour).lerp(new T.Color('#f8edd8'),.09)
-    if(part==='fringe'){
-     m.color.copy(tint).lerp(colour,.075)
-     m.sheenColor.copy(tint)
-     m.roughness=.44
-    }
+   }
+   if(part==='fringe'||part==='train'){
+    m.color.copy(uniforms.knotDye.value)
+    m.sheenColor.copy(m.color)
+    m.roughness=e.match===0?.44:.55
    }
    const sheer=(part==='flight'||part==='saree')&&f.veil>0
    if(m.transparent!==sheer){m.transparent=sheer;m.needsUpdate=true}
   }
-  const next=[onForm,d.fabric,d.motif,d.pallu,JSON.stringify(d.art)].join('|')
+  const row=[d.border,d.pallu??0,e.flower,e.scale,e.columns,e.band,e.transition,e.frame,e.frameWidth].join('|')
+  if(row!==drawing){
+   const map=panelMap(d)
+   map.anisotropy=Math.min(maxFilter,4)
+   uniforms.endpiece.value?.dispose()
+   uniforms.endpiece.value=map
+   drawing=row
+  }
+  const next=[onForm,d.fabric,d.motif,d.border,JSON.stringify(d.art)].join('|')
   if(next!==key){
-   const masks=patterns(d)
+   const masks=patterns(d,uniforms.loom.value.y)
    if(!onForm)masks.forEach(compactMask)
    ;[uniforms.jacquard,uniforms.selvedge,uniforms.brocade].forEach((slot,i)=>{
     slot.value?.dispose();slot.value=masks[i];slot.value.anisotropy=maxFilter
@@ -167,7 +207,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   }
  }
  return {update,motion,hanging,dispose(){
-  for(const t of [grain,uniforms.jacquard.value,uniforms.selvedge.value,uniforms.brocade.value])t?.dispose()
+  for(const t of [grain,uniforms.endpiece.value,uniforms.jacquard.value,uniforms.selvedge.value,uniforms.brocade.value])t?.dispose()
   for(const m of materials.values())m.dispose()
  }}
 }

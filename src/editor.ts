@@ -19,11 +19,11 @@ export function thumbnail(canvas:HTMLCanvasElement,d:Design,ink='#896532'){
 }
 const categories=['All','Floral','Birds & animals','Geometric','Saved'] as const
 const floral=[0,1,2,4,5,12,16,17,19],animals=[6,10,11,15]
-const money= ['#f7d38b','#ededeb','#f3af89','#f4e6cc']
+const money= ['#f7d38b','#ededeb','#f3af89','#f4e6cc','#d1a25c']
 function colour(d:Design){
  const hex=d.colour
  const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
- return r*.25+g*.65+b*.10>160?['#86541a','#4f5359','#833e21','#6a5242'][d.zari]:money[d.zari]
+ return r*.25+g*.65+b*.10>160?['#86541a','#4f5359','#833e21','#6a5242','#734813'][d.zari]:money[d.zari]
 }
 export function editMotif(panel:HTMLElement,foot:HTMLElement,original:Design,mode:Mode,
  update:(d:Design)=>void,close:(save:boolean)=>void,toast:(msg:string)=>void){

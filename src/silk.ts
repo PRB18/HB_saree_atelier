@@ -1,3 +1,4 @@
+import {panelMM} from './edge'
 import {swingShader} from './suspension'
 // Contact is a second glTF channel. X holds local ambient visibility.
 // Y packs the side of the sheet and the artist-defined release weight.
@@ -52,6 +53,8 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
 export const silkPixel=`
 #ifdef HB_FLIGHT
  varying vec3 studioPoint;
+#endif
+#if defined(HB_SAREE) || defined(HB_FLIGHT)
  // Small, non-repeating yarn variations in the material chart.
  float fibreNoise(vec2 p){
   vec3 q=fract(vec3(floor(p).xyx)*vec3(.1031,.11369,.13787));
@@ -61,14 +64,17 @@ export const silkPixel=`
 #endif
 varying float hbAO,hbReverse;
 varying vec2 hbMetres;
-uniform sampler2D jacquard,selvedge,brocade,yarnMap;
+uniform sampler2D jacquard,selvedge,brocade,yarnMap,endpiece;
+uniform float rowHeight,silkEnds;
+uniform vec3 knotDye;
+const float endWidth=${panelMM/1000};
 uniform vec3 metalDye,finish;
 uniform vec4 loom;
-float alloy,wire,reverseFace,roughMap;
+float alloy,wire,reverseFace,roughMap,spark,hbOcclusion;
 vec2 relief;
 float clothRoughness(float base){
- #if defined(HB_FLIGHT) || defined(HB_FRINGE)
-  return clamp(mix(base,.36,wire)+.12*reverseFace+.21*(roughMap-.52),.29,.85);
+ #if defined(HB_FLIGHT) || defined(HB_SAREE)
+  return clamp(mix(base,.345+.064*finish.z,wire)+.12*reverseFace+.25*(roughMap-.52),.22,.85);
  #endif
  return clamp(mix(base,.326,wire)+.12*reverseFace+.175*(roughMap-.52),.23,.84);
 }
@@ -87,40 +93,44 @@ void surface(inout vec4 dye){
   float fw=clamp(.58*fwidth(edge),.00016,.012);
   float rim=1.-smoothstep(loom.x-fw,loom.x+fw,edge);
   float pick=edge/loom.x;
-  // Register the first and last complete repeat against the two woven rails.
-  vec2 usable=vec2(5.5-.796,1.15-2.*loom.x);
+  // All four layouts share the same cut and texel density on both meshes.
+  // A pick may start a fraction of a millimetre early. It cannot move a rail.
+  vec2 fp=fwidth(p);
+  float resolve=1.-smoothstep(.00036,.00155,max(fp.x,fp.y));
+  vec2 drift=vec2(fibreNoise(p.yx*vec2(890.,31.)),fibreNoise(p*vec2(730.,53.)));
+  vec2 q=p+drift*.00078*resolve;
+  vec2 usable=vec2(5.5-endWidth,1.15-2.*loom.x);
   vec2 repeatCount=max(vec2(1.),floor(usable*2./loom.y+.5))*.5;
-  vec4 body=texture2D(jacquard,(p-vec2(.796,loom.x))*repeatCount/usable);
-  vec4 border=texture2D(selvedge,vec2(p.x/(1.5*loom.x),pick));
+  vec4 body=texture2D(jacquard,(q-vec2(endWidth,loom.x))*repeatCount/usable);
+  float repeats=floor(5.5/(1.5*loom.x)+.5);
+  vec4 border=texture2D(selvedge,vec2(q.x*repeats/5.5,min(q.y,1.15-q.y)/loom.x));
   border.g=mix(border.g,1.-border.g,step(.575,p.y));
   float width=max(.001,fw/loom.x);
   float rail=stripBand(pick,.018,.103,width)+stripBand(pick,.765,.865,width);
-  float seed=stripBand(pick,.205,.685,width);
-  border.b=clamp(max(.92*rail,.08+seed*.063+.94*border.b),0.,1.);
-  // The knot line is U=0 on both the open cloth and the train.
-  float pallu=1.-smoothstep(.796-fw,.796+fw,p.x);
-  float field=stripBand(p.x,.057,.738,fw);
-  vec4 endPanel=texture2D(brocade,vec2((p.x-.057)/.227,p.y/.306));
-  float ribs=stripBand(p.x,.008,.031,fw)+stripBand(p.x,.764,.785,fw);
-  float grain=.5+.5*cos(p.x*355.)*cos(p.y*352.)*(1.-smoothstep(.003,.009,fwidth(p.y)));
-  endPanel.b=clamp(mix(.41+.22*grain+.42*ribs,.098+.91*endPanel.b,field),0.,1.);
-  #ifdef HB_FLIGHT
-   // Register a full cross-border at the knotted end, mitre into the
-   // long edges. The opposite cut has a plain silk turnback.
-   float crossPick=p.x/loom.x;
-   vec4 crossRail=texture2D(selvedge,vec2(p.y/(1.5*loom.x),crossPick));
-   crossRail.rg=crossRail.gr;
-   float cord=stripBand(crossPick,.018,.103,width)+stripBand(crossPick,.765,.865,width);
-   crossRail.b=clamp(max(.92*cord,.08+.94*crossRail.b),0.,1.);
-   vec4 panel=texture2D(brocade,vec2(3.*(p.x-loom.x)/(.738-loom.x),p.y/.306));
-   panel.b=.098+.902*panel.b;
-   endPanel=mix(endPanel,panel,stripBand(p.x,loom.x,.738,fw));
-   endPanel=mix(endPanel,crossRail,1.-smoothstep(loom.x-fw,loom.x+fw,p.x));
-   rim*=smoothstep(edge-fw,edge+fw,p.x);
-   body=mix(body,vec4(.5,.5,0.,.64),smoothstep(5.492-fw,5.492+fw,p.x));
-  #endif
-  stamp=mix(mix(body,endPanel,pallu),border,rim);
-  base*=1.-.28*rim-.23*pallu;
+  border.b=clamp(max(.91*rail,.055+.945*border.b),0.,1.);
+
+  // Long borders own the corners. The end frame terminates on their
+  // continuous inner cord, with a whole number of rows between the two.
+  float fx=clamp(.58*fwidth(p.x),.00016,.012);
+  float pallu=1.-smoothstep(endWidth-fx,endWidth+fx,p.x);
+  vec2 uvEnd=(q-vec2(0.,loom.x))/vec2(endWidth,rowHeight);
+  vec2 dx=vec2(.00086/endWidth,0.),dy=vec2(0.,.00086/rowHeight);
+  // Derivatives stay outside divergent flow. Skip all six endpiece taps
+  // on the body, which covers most of the cloth in a full-length shot.
+  vec2 gx=dFdx(uvEnd),gy=dFdy(uvEnd);
+  float castShade=0.;
+  if(pallu>0.&&rim<1.){
+   float face=textureGrad(endpiece,uvEnd,gx,gy).r;
+   float l=textureGrad(endpiece,uvEnd-dx,gx,gy).r,rt=textureGrad(endpiece,uvEnd+dx,gx,gy).r;
+   float low=textureGrad(endpiece,uvEnd-dy,gx,gy).r,high=textureGrad(endpiece,uvEnd+dy,gx,gy).r;
+   // The raised ends of the foil rolls shelter the silk on their far side.
+   float shade=textureGrad(endpiece,uvEnd-1.42*(dx+dy),gx,gy).r;
+   castShade=max(0.,shade-face)*pallu*(1.-rim)*resolve;
+   vec2 bevel=vec2(l-rt,low-high)*.43;
+   body=mix(body,vec4(.502+bevel,face,.62-.31*face),pallu);
+  }
+  stamp=mix(body,border,rim);
+  base*=1.-.25*rim-.18*pallu*(1.-rim);
   line=1.-smoothstep(.001-fw,.0025+fw,edge);
   float sheer=loom.w*(1.-rim)*(1.-pallu*.72)*(1.-stamp.b);
   #ifdef HB_SAREE
@@ -174,7 +184,7 @@ void surface(inout vec4 dye){
 
  vec3 fibre=dye.rgb*.78*base*(1.-.095*reverseFace);
  vec3 zari=metalDye*(1.+(yarn.a-.5)*.52);
- #ifdef HB_FLIGHT
+ #if defined(HB_SAREE) || defined(HB_FLIGHT)
   // Vary the lengthwise filaments and the shorter weft independently.
   // Filter the fine picks away when the cloth no longer resolves them.
   vec2 footprint=fwidth(p);
@@ -195,6 +205,37 @@ void surface(inout vec4 dye){
     +wire*vec2(.064*crossYarn,.103*wrap+.056*spun);
   zari*=.86+.19*wrap+.37*spun-.13*reverseFace;
   fibre*=1.+reverseFace*(.06*floats+.04*crossYarn);
+  // A wrapped weft follows the over-under pattern. Raised sections have
+  // cylindrical crowns, dark grooves and sporadic bright foil facets.
+  float metalDetail=1.-smoothstep(.00042,.0013,footprint.y);
+  float row=floor(p.y*820.);
+  float foil=fibreNoise(vec2(p.x*260.,row));
+  float lane=fibreNoise(vec2(row,p.x*24.));
+  float phase=5152.212*p.y+.52*lane+.29*warpWave;
+  float crown=cos(phase)*metalDetail;
+  float tuck=sin(phase)*metalDetail;
+  float ties=sin(2080.*p.x+3.14159*mod(row,2.)+.45*foil);
+  float strand=mix(1.,.55,reverseFace);
+  float bind=smoothstep(.59,1.,ties)*metalDetail;
+  float flank=length(stamp.rg-.502);
+  relief+=wire*strand*vec2(.28*foil*resolve+.22*bind,.44*tuck*(1.-.53*bind));
+  roughMap+=wire*strand*(.24*bind-.19*crown-.55*foil*resolve);
+  float gleam=smoothstep(.23,.52,foil+.21*crown-.07*bind);
+  spark=gleam*resolve*(.76+.65*crown)*(1.-.41*finish.z);
+  float patina=fibreNoise(p*vec2(38.,144.))*(1.-smoothstep(.001,.003,footprint.y));
+  zari*=max(.13,.88+.31*crown-.34*bind+(.45*foil+.45*lane)*metalDetail+
+       (.2+.53*finish.z)*patina);
+  float shoulder=dot(stamp.rg-.502,vec2(-.69,-.72))*resolve*strand;
+  float shadeRoll=clamp(.76+1.5*shoulder+.31*crown-.24*bind+.3*lane*metalDetail,.14,1.34);
+  hbOcclusion=mix(1.,shadeRoll,wire*resolve)*(1.-.55*castShade);
+  fibre*=max(.28,1.-.97*flank-.16*wire);
+  // The return floats on the back catch a broader, more subdued reflection.
+  wire*=mix(1.,.88+.12*floats,reverseFace);
+  alloy=wire*finish.x;
+ #elif defined(HB_FRINGE) || defined(HB_TRAIN)
+  zari=knotDye;
+  wire*=1.-.86*silkEnds;
+  alloy=wire*finish.x;
  #endif
  dye.rgb=mix(fibre,zari,wire)*(1.+slub);
 }

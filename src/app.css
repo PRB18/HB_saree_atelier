@@ -306,6 +306,43 @@ body:has(.expanded){overflow:hidden}
 #studio.fitted{background:radial-gradient(ellipse at 54% 49%,#efeeec 0,#cccbc9 45%,transparent 77%),linear-gradient(#93918f,#aaa9a7 73%,#c6c5c2 90%,#dad9d5)}
 @media(max-width:390px){#viewtop .mode button{padding-inline:6px}#viewtop>div{gap:3px}#viewtop{left:10px;right:10px}}
 @media(max-width:344px){#viewtop .lens [data-act=detail] span{font-size:10px}#viewtop button{width:32px;height:32px}}
+/* Extend the Design panel in place. Keep the 3D preview and footer mounted. */
+.edgeOpen{margin-top:20px;width:100%;color:var(--pine);min-height:52px;font-weight:620;font-size:15px;border-top:1px solid var(--line)}
+.edgeOpen span+span{margin-left:auto;font-size:13px;color:var(--muted);font-weight:400}
+.edgeOpen svg{width:17px}
+.edgeOpen:hover span:first-child{text-decoration:underline;text-underline-offset:4px}
+#edges .link{min-height:44px}
+.edgePages{display:flex;gap:25px;margin:16px 0 0;border-bottom:1px solid var(--line)}
+.edgePages button{min-height:45px;font-weight:550;color:#656b65;border-bottom:2px solid transparent}
+.edgePages [aria-pressed=true]{color:var(--pine);border-color:var(--pine)}
+.edgeField{margin-top:clamp(16px,2.8vh,29px)}
+.edgeField .label{margin-bottom:10px}
+.layoutGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.layoutGrid button{display:flex;flex-direction:column;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:9px;padding:5px 5px 9px}
+.layoutGrid canvas{display:block;width:100%;height:clamp(44px,6.7vh,75px);object-fit:cover;border-radius:5px}
+.layoutGrid [aria-pressed=true]{font-weight:620;color:var(--pine);border-color:var(--pine);box-shadow:0 0 0 1px var(--pine);background:#f2f6f2}
+.edgeSelect,.contrast{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:19px 0 7px;font-weight:570}
+.edgeSelect select{width:55%;border:1px solid #d8d8ce;padding:9px 10px;background:var(--paper);border-radius:7px;min-height:44px}
+.edgeRange{display:grid;grid-template-columns:1fr auto;align-items:center;margin:15px 0 0;font-weight:520;line-height:1.4}
+.edgeRange output{font-variant-numeric:tabular-nums;color:var(--pine);font-weight:650}
+.edgeRange input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--pine);cursor:pointer}
+.contrast input{cursor:pointer;background:none;border:1px solid var(--line);border-radius:6px;width:82px;height:44px}
+#edges .segment button,.finishes .segment button{font-size:13px;min-width:0;min-height:39px;padding-inline:4px}
+#edges .segment button{min-height:44px}
+@media(max-width:1130px) and (min-width:901px),(max-width:500px){
+ #edges .segment button,.finishes .segment button{font-size:12px;min-height:44px}
+ .metals,.quickLayout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .quickLayout{grid-template-columns:1fr 1fr}
+}
+@media(max-width:900px){
+ .edgeRange input{height:44px}
+ #edges select{font-size:16px;scroll-margin-top:min(47dvh,550px);scroll-margin-bottom:110px}
+}
+@media(max-width:390px){
+ #edges .segment button{white-space:normal;line-height:1.25}
+ #edges h1{font-size:31px}
+ .layoutGrid button{font-size:12px}
+}
 
 
 
