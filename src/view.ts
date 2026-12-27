@@ -5,7 +5,7 @@ import {type Brief} from './domain'
 import {handloom} from './handloom'
 import {studio,footprint} from './studio'
 import {closeups,renderCloseups,type Closeup} from './closeups'
-import {cameraGuide,keepInView,zoomFocus} from './camera'
+import {cameraGuide,keepInView,zoomFocus,zoomReturn,fromScale,toScale,zoomStep} from './camera'
 const clamp=T.MathUtils.clamp
 declare const __DRACO__:Record<string,string>
 async function fromBlender(id:string){
@@ -52,6 +52,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   proofTimer=window.setTimeout(()=>{proofsNeeded=true;invalidate()},100)
  }
  const gesture=document.querySelector<HTMLElement>('#gesture')!
+ const scaleControl=document.querySelector<HTMLInputElement>('#scale')!
  let targetZoom=1,orbitX=0,orbitY=0,turnDrag=false
  let anchorX=0,anchorY=0
  function enlarged(){return Math.round(targetZoom*100)>100}
@@ -66,7 +67,8 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    const move=panning(),label=move?'Drag to pan':'↔ Rotate · ↕ Move'
    if(hint.textContent!==label)hint.textContent=label
    canvas.style.cursor=move?'move':''
-   notify(targetZoom,spin)
+   scaleControl.value=String(toScale(targetZoom))
+   notify(reduced.matches?zoom:visible.z,spin)
  }
  let glide:{at:number,x:number,y:number,z:number,angle:number,pitch:number}|undefined
  // The live pose can be between two presets. Take control from the
@@ -145,12 +147,17 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    const tilted=fit ? 1.03*(Math.cos(angle)+orbitWidth*Math.abs(Math.sin(angle))) : 0
    const span=(fit?Math.max(radius*1.119,radius*orbitWidth/ratio,radius*tilted):open)/mag
    const offset=verticalOffset()
-   let cx=panX+(glide?.x??0)*remain,cy=panY+(glide?.y??0)*remain
+   // Interpolate the camera centre in projected space. The chosen patch
+   // stays on screen throughout the approach, even on a deep close-up.
+   const positionWeight=glide&&Math.abs(glide.z-zoom)>.001?
+     (1/mag-1/zoom)/(1/glide.z-1/zoom):remain
+   let cx=panX+(glide?.x??0)*positionWeight,cy=panY+(glide?.y??0)*positionWeight
    if(mag>1){
     const safe=keepInView(fit?formGuide:airGuide,yaw,angle,cx,cy,span*ratio,span)
     cx=safe.x;cy=safe.y
     if(!glide){panX=cx;panY=cy}
    }
+   if(visible.z!==mag)notify(mag,spin)
    visible={x:cx,y:cy,z:mag,angle:yaw,pitch}
    camera.position.x=cx
    camera.position.y=cy-offset*span
@@ -175,16 +182,23 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    studioBox.style.setProperty('--plate',100*hem/(.86*studioBox.clientHeight)+'%')
    shadow.style.width=height*.61+'px'
   }else shadow.style.width=''
-  renderer.setPixelRatio(Math.min(devicePixelRatio,w<700?2:1.75,Math.sqrt(1650000/(w*h))))
+  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.35),w<700?2:1.75,Math.sqrt(1650000/(w*h))))
   renderer.setSize(w,h,false);project();invalidate()
  }
  function draw(){
-  stage.rotation.set(visible.pitch+(fit?fittingPitch:0),visible.angle,0)
+  // A dolly or pan only moves the camera. Reuse the key's depth map
+  // until the form turns, or a detail camera changes the stage pose.
+  const pitch=visible.pitch+(fit?fittingPitch:0)
+  const turned=stage.rotation.x!==pitch||stage.rotation.y!==visible.angle
+  stage.rotation.set(pitch,visible.angle,0)
   if(fit&&proofsNeeded){
    floor.visible=false
+   renderer.shadowMap.autoUpdate=true
    renderCloseups(renderer,scene,stage,fittingPitch,buttons)
    proofsNeeded=false
   }
+  renderer.shadowMap.needsUpdate=fit&&(turned||renderer.shadowMap.autoUpdate||renderer.shadowMap.needsUpdate)
+  renderer.shadowMap.autoUpdate=false
   floor.visible=fit&&stage.rotation.x>.01
   renderer.render(scene,camera);dirty=false
  }
@@ -198,9 +212,10 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   // User gestures and camera transitions always get the next frame.
   const interacting=dirty||glide||orbitX||orbitY||targetZoom!==zoom||pointers.size
   if(last&&!interacting&&now-last<(spin?16:32)){scheduleFrame();return}
-  const dt=last?clamp((now-last)/1000,0,.05):0;last=now
+  const dt=last?clamp((now-last)/1000,0,.05):1/60;last=now
   const zooming=targetZoom!==zoom
-  if(zooming)applyZoom(Math.abs(targetZoom-zoom)<.002||reduced.matches?targetZoom:T.MathUtils.damp(zoom,targetZoom,32,dt))
+  if(zooming)applyZoom(Math.abs(targetZoom-zoom)<.002||reduced.matches?targetZoom:
+    Math.exp(T.MathUtils.damp(Math.log(zoom),Math.log(targetZoom),27,dt)))
   const oldX=theta,oldY=tilt
   if(orbitX||orbitY){
     // Integrate deltas, keeping the requested angle independent of frame rate.
@@ -208,7 +223,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     theta+=orbitX*follow;tilt+=orbitY*follow;if(fit)tilt=clamp(tilt,-.54,.58)
     orbitX*=1-follow;orbitY*=1-follow;dirty=true
   }
-  if(spin){theta+=dt*(fit?.105:.46);dirty=true}
+  if(spin){theta+=dt*(fit?.078:.46);dirty=true}
   const dx=theta-oldX,dy=tilt-oldY
   if(glide||zooming||dirty||dy||dx)project(now)
   if(autoWind){
@@ -232,10 +247,14 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    textile.update(b.design,mannequin)
    if(changed||firstView)lighting.setFitted(mannequin)
    if(changed){
+    renderer.shadowMap.needsUpdate=mannequin
     if(!fit)fabricSpin=spin
     fit=mannequin;theta=0;tilt=0;spin=fit?firstView&&!reduced.matches:fabricSpin
     presets.querySelector<HTMLOptionElement>('[value=corner]')!.hidden=fit
     textile.motion.rest();textile.hanging.rest();focusDetail(false)
+    // Show the hanging pallu from the first frame. Home and print keep
+    // the exact front elevation used for a consultation.
+    if(firstView&&fit)theta=-.18
    }
    firstView=false
    gallery.hidden=!fit
@@ -254,9 +273,10 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    if(glide&&!['pause','detail','reset'].includes(kind))takeOver()
    const beforeYaw=theta,beforeTilt=tilt
    if(kind==='detail')focusDetail(!detail,detail?'full':'detail',true)
-   if(kind==='plus'||kind==='minus'){
-    spin=false;anchorX=anchorY=0
-    requestZoom(clamp(Math.round(10*targetZoom)+(kind==='plus'?2:-2),6,120)/10)
+   if(kind==='plus'||kind==='minus'||kind==='fit'){
+    spin=false;orbitX=orbitY=anchorX=anchorY=0
+    if(kind==='fit'&&zoom<=1)panX=panY=0
+    requestZoom(kind==='fit'?1:zoomStep(targetZoom,kind==='plus'))
    }
    if(kind==='pan'||kind==='rotate'){
     turnDrag=kind==='rotate';spin=false;orbitX=orbitY=0
@@ -288,6 +308,22 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    dirty=true
  }
  const abort=new AbortController();const opts={signal:abort.signal}
+ scaleControl.addEventListener('keydown',e=>{
+   const key=e.key
+   if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(key))return
+   e.preventDefault()
+   if(key==='End'){
+    scaleControl.value=scaleControl.max
+    scaleControl.dispatchEvent(new Event('input'))
+   }else action(key==='Home'?'fit':key==='ArrowUp'||key==='ArrowRight'?'plus':'minus')
+ },opts)
+ scaleControl.addEventListener('input',()=>{
+   if(glide)takeOver()
+   spin=false;orbitX=orbitY=anchorX=anchorY=0
+   const value=scaleControl.valueAsNumber
+   requestZoom(Math.abs(value)<.15?1:fromScale(value),true)
+   controls();invalidate()
+ },opts)
  for(const button of buttons)button.addEventListener('click',()=>{
   const name=button.dataset.closeup!
   const enter=presets.value!==name
@@ -295,6 +331,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  },opts)
  // Stop the turn even when the first touch is a swatch or a studio control.
  function interrupt(e:Event){
+  if(e.target!==canvas)lastTap=undefined
   if(!fit||!spin||(e.target instanceof Element&&e.target.closest('[data-act=spin]')))return
   if(e instanceof KeyboardEvent&&e.target===canvas&&e.key===' ')return
   spin=false;controls()
@@ -302,56 +339,101 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  document.addEventListener('pointerdown',interrupt,opts)
  document.addEventListener('keydown',interrupt,opts)
  presets.addEventListener('change',()=>{focusDetail(presets.value!=='full',presets.value,true);invalidate()},opts)
- function applyZoom(next:number,dx=0,dy=0){
+ function applyZoom(next:number){
   const base=(camera.top-camera.bottom)*visible.z/height
-  const focus=zoomFocus(panX,panY,base/zoom,base/next,anchorX,anchorY,dx,dy)
-  // Ease any offset away as the whole drape comes back into view.
-  // Zooming out of the rear pallu must preserve the rear angle.
-  const weight=next<=1?0:next<zoom&&next<1.15?(next-1)/Math.min(.15,zoom-1):1
-  panX=focus.x*weight;panY=focus.y*weight
+  const weight=zoomReturn(zoom,next)
+  const focus=zoomFocus(panX*weight,panY*weight,base/Math.max(1,zoom),base/next,
+    next>zoom?anchorX:0,next>zoom?anchorY:0)
+  panX=next<=1?0:focus.x;panY=next<=1?0:focus.y
   zoom=next;dirty=true
  }
- function requestZoom(next:number,pinch=false,dx=0,dy=0){
-  targetZoom=clamp(next,.6,12)
-  if(Math.abs(targetZoom-1)<.005)targetZoom=1
-  if(detail&&!enlarged())markDetail('full')
-  if(pinch||reduced.matches)applyZoom(targetZoom,dx,dy)
+ // On empty velvet, pick the nearest edge once, before the move. A
+ // constraint applied only after a large zoom makes the subject lurch.
+ function subjectAt(x:number,y:number){
+  const span=camera.top-camera.bottom
+  return keepInView(fit?formGuide:airGuide,visible.angle,visible.pitch+(fit?fittingPitch:0),
+    visible.x+x*span/height,visible.y-y*span/height,span*ratio,span,.009)
  }
- function zoomAt(factor:number,x:number,y:number,pinch=false,dx=0,dy=0){
+ function requestZoom(next:number,instant=false){
+  targetZoom=clamp(next,.6,12)
+  // Keep sub-percent trackpad and pinch deltas until the end of the
+  // gesture. Rounding each small event creates a dead zone around 1x.
+  if(Math.abs(targetZoom-1)<1e-7)targetZoom=1
+  if(detail&&!enlarged())markDetail('full')
+  if(instant||reduced.matches)applyZoom(targetZoom)
+ }
+ function zoomAt(factor:number,x:number,y:number){
   if(glide)takeOver()
   spin=false;orbitX=orbitY=0
   const rect=canvas.getBoundingClientRect()
   anchorX=x-rect.left-rect.width/2
   anchorY=y-rect.top-rect.height*(.5-verticalOffset())
-  requestZoom(targetZoom*factor,pinch,dx,dy)
+  if(factor>1){
+   const focus=subjectAt(anchorX,anchorY),pixels=height/(camera.top-camera.bottom)
+   anchorX=(focus.x-visible.x)*pixels
+   anchorY=(visible.y-focus.y)*pixels
+  }
+  requestZoom(targetZoom*factor)
   controls();invalidate()
  }
- canvas.addEventListener('wheel',e=>{
+ function wheel(e:WheelEvent){
   if(!e.deltaY)return
   e.preventDefault()
-  const unit=e.deltaMode===WheelEvent.DOM_DELTA_LINE?16:e.deltaMode===WheelEvent.DOM_DELTA_PAGE?canvas.clientHeight:1
+  const unit=e.deltaMode===WheelEvent.DOM_DELTA_LINE?16:e.deltaMode===WheelEvent.DOM_DELTA_PAGE?height:1
   const amount=e.deltaY*unit*(e.ctrlKey ? .01 : .0018)
-  zoomAt(Math.exp(-clamp(amount,-.6,.6)),e.clientX,e.clientY)
- },{...opts,passive:false})
+  const factor=Math.exp(-clamp(amount,-.6,.6))
+  if(e.currentTarget===canvas)zoomAt(factor,e.clientX,e.clientY)
+  else{
+   if(glide)takeOver()
+   spin=false;orbitX=orbitY=anchorX=anchorY=0
+   requestZoom(targetZoom*factor);controls();invalidate()
+  }
+ }
+ canvas.addEventListener('wheel',wheel,{...opts,passive:false})
+ scaleControl.parentElement!.addEventListener('wheel',wheel,{...opts,passive:false})
  const pointers=new Map<number,PointerEvent>()
- let pinched=false,axis:'x'|'y'|undefined
+ function pair(){
+  const [a,b]=pointers.values()
+  return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+    distance:Math.max(8,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
+ }
+ let pinchStart:ReturnType<typeof pair>&{z:number,cx:number,cy:number,scale:number}
+ let press:PointerEvent|undefined,lastTap:PointerEvent|undefined
+ let pinched=false,axis:'x'|'y'|'free'|undefined
  canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0||pointers.size>=2)return
   takeOver()
   axis=undefined
   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
   pinched=pointers.size===2
+  press=pinched?undefined:e
+  if(pinched){
+   lastTap=undefined
+   const start=pair(),rect=canvas.getBoundingClientRect()
+   pinchStart={...start,z:zoom,cx:panX,cy:panY,scale:(camera.top-camera.bottom)/height}
+   anchorX=start.x-rect.left-width/2
+   anchorY=start.y-rect.top-height*(.5-verticalOffset())
+  }
   spin=false;controls()
  },opts)
  canvas.addEventListener('pointermove',e=>{
   const previous=pointers.get(e.pointerId)
   if(!previous)return
   pointers.set(e.pointerId,e)
+  if(press&&Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>6)press=undefined
   let dx=e.clientX-previous.clientX,dy=e.clientY-previous.clientY
   if(pointers.size===2){
-   const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId)!
-   const distance=(p:PointerEvent)=>Math.max(8,Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY))
-   zoomAt(distance(e)/distance(previous),(previous.clientX+other.clientX)/2,(previous.clientY+other.clientY)/2,true,dx/2,dy/2)
+   // Derive both translation and scale from a single snapshot. Finger
+   // events arrive separately, and accumulating their ratios drifts when
+   // two fingers translate together, especially at the zoom limits.
+   const start=pinchStart,now=pair()
+   zoom=targetZoom=clamp(start.z*now.distance/start.distance,.6,12)
+   const weight=zoomReturn(start.z,zoom)
+   const focus=zoomFocus(start.cx*weight,start.cy*weight,start.scale,start.scale*start.z/zoom,
+    zoom>start.z?anchorX:0,zoom>start.z?anchorY:0,now.x-start.x,now.y-start.y)
+   panX=zoom<=1?0:focus.x;panY=zoom<=1?0:focus.y
+   if(detail&&!enlarged())markDetail('full')
+   controls();invalidate()
    return
   }
   // Lifting the second finger shouldn't turn the last pinch movement
@@ -365,8 +447,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     if(!axis){
      const threshold=e.pointerType==='touch'?5:3
      if(Math.hypot(dx,dy)<threshold){pointers.set(e.pointerId,previous);return}
-     if(Math.abs(dx)>2*Math.abs(dy))axis='x'
-     if(Math.abs(dy)>2*Math.abs(dx))axis='y'
+     axis=Math.abs(dx)>2*Math.abs(dy)?'x':Math.abs(dy)>2*Math.abs(dx)?'y':'free'
     }
     if(axis==='x')dy=0
     if(axis==='y')dx=0
@@ -377,11 +458,29 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   }
   invalidate()
  },opts)
- function release(e:PointerEvent){pointers.delete(e.pointerId);if(!pointers.size)pinched=false}
+ function release(e:PointerEvent){
+  if(!pointers.delete(e.pointerId))return
+  if(!pointers.size)pinched=false
+  if(e.type==='pointerup'&&press&&e.timeStamp-press.timeStamp<340){
+   if(lastTap&&lastTap.pointerType===e.pointerType&&e.timeStamp-lastTap.timeStamp<330&&
+      Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<24){
+    lastTap=undefined
+    if(enlarged())action('fit')
+    else{
+     const rect=canvas.getBoundingClientRect()
+     const focus=subjectAt(e.clientX-rect.left-width/2,e.clientY-rect.top-height*(.5-verticalOffset()))
+     glide=reduced.matches?undefined:{at:performance.now(),z:zoom,x:panX-focus.x,y:panY-focus.y,angle:0,pitch:0}
+     panX=focus.x;panY=focus.y;targetZoom=zoom=3
+     turnDrag=false;controls();invalidate()
+    }
+   }else lastTap=e
+  }else lastTap=undefined
+  press=undefined
+ }
  canvas.addEventListener('pointerup',release,opts)
  canvas.addEventListener('pointercancel',release,opts)
  canvas.addEventListener('lostpointercapture',release,opts)
- function cancelGesture(){pointers.clear();pinched=false;axis=undefined;orbitX=orbitY=0;last=0}
+ function cancelGesture(){pointers.clear();pinched=false;press=lastTap=undefined;axis=undefined;orbitX=orbitY=0;last=0}
  window.addEventListener('blur',cancelGesture,opts)
  canvas.addEventListener('keydown',e=>{const a=({ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'plus','=':'plus','-':'minus',Home:'reset',' ':'spin'} as Record<string,string>)[e.key];if(a){e.preventDefault();action(a)}},opts)
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();active=false;failed()},opts)

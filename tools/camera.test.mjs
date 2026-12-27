@@ -1,7 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,BoxGeometry} from 'three'
-import {cameraGuide,keepInView,zoomFocus} from '../src/camera.ts'
+import {cameraGuide,keepInView,zoomFocus,zoomReturn,fromScale,toScale,zoomStep} from '../src/camera.ts'
+
+test('magnification steps and logarithmic slider agree across the zoom range',()=>{
+ for(const z of [.6,.8,1,1.2,1.5,2,3,6,8,12]){
+  assert(Math.abs(fromScale(toScale(z))-z)<1e-8)
+  assert(zoomStep(z,true)>=z&&zoomStep(z,false)<=z)
+ }
+ assert.equal(zoomStep(1,true),1.2)
+ assert.equal(zoomStep(1.2,false),1)
+ assert.equal(zoomStep(11.6,true),12)
+ assert.equal(zoomStep(12,false),10)
+})
+
+test('zooming out recovers the full frame along the same path regardless of frame rate',()=>{
+ let center=.74,zoom=12
+ for(const next of [9,4,2,1.5,1.15,1.1,1.003,1,.8]){
+  center*=zoomReturn(zoom,next)
+  assert(Math.abs(center-.74*zoomReturn(12,next))<1e-8)
+  if(next>1)assert(Math.abs(center*next-.74*(next-1)*12/11)<1e-8)
+  zoom=next
+ }
+ assert.equal(center,0)
+})
 
 test('a wheel or pinch retains the world point under its moving anchor',()=>{
  const [x,y,ax,ay,dx,dy]=[.18,-.14,84,37,-26,9]

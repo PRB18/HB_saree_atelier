@@ -130,6 +130,39 @@ function vine(c:C,w:number,h:number){
   leaf(c,x,h/2+sin(2*PI*x/w)*h*.24,j%2?.91:-2.3,h/123)
  }
 }
+// Two alternating ten-petal florets, joined across the repeat boundary.
+// Leave openings around each leaf so the base silk shows through the gold.
+function floralBorder(c:C){
+ c.save()
+ c.fillStyle=c.strokeStyle='#fff'
+ c.lineWidth=3.6
+ for(let i=0;i<2;i++){
+  c.save()
+  c.translate(i*192+96,113)
+  if(i)c.scale(1,-1)
+  path(c,'M-96 0 C-50 -86 52 -86 96 0 M-96 0 C-50 86 52 86 96 0')
+  for(const sign of [-1,1]){
+   c.save();c.scale(sign,1)
+   path(c,'M44 29 Q69 24 87 -12 M48 -29 Q64 -30 69 -41')
+   for(let j=0;j<3;j++){
+    leaf(c,50+10*j,25-j*8,-.36-j*.23,1.15-j*.13)
+    leaf(c,51+10*j,-28+j*8,1.8-j*.31,1.1-j*.11)
+   }
+   c.restore()
+  }
+  for(let j=0;j<10;j++){
+   c.rotate(Math.PI/5)
+   path(c,'M0 -12 C-5 -16 -18 -38 -7 -41 Q0 -48 7 -41 C18 -38 5 -16 0 -12Z',true)
+   c.fillStyle='#111'
+   path(c,'M0 -14 Q-3 -29 0 -36 Q3 -29 0 -14Z',true)
+   c.fillStyle='white'
+   dot(c,0,-50,2)
+  }
+  dot(c,0,0,10);c.fillStyle='#111';dot(c,0,0,6);c.fillStyle='white';dot(c,0,0,3)
+  c.restore()
+ }
+ c.restore()
+}
 // Four linear channels per tile. RG hold relief gradients, B is metal
 // coverage, and A controls roughness. Antialias before differentiating.
 function texture(c:C){
@@ -243,6 +276,7 @@ export function patterns(d:Design,spacing:number){
   b.fillStyle='#fff';dot(b,8,23.5,1.8);dot(b,8,207,2.4)
   b.restore()
  }
+ if(k===0){floralBorder(b);return [texture(m),texture(b)]}
  b.save();b.translate(0,51);vine(b,384,120);b.restore()
  for(let i=0;i<4;i++){
   const x=48+96*i,y=111+sin((x/384)*2*PI)*25
@@ -258,13 +292,14 @@ export function patterns(d:Design,spacing:number){
 }
 export function swatch(idx:number){
  const w=260,h=148,c=canvas(w,h),a=c.createImageData(w,h)
- const hues=[[236,195,134],[181,113,106],[160,181,159],[197,176,190]][idx]
+ const hues=[[206,159,94],[149,73,75],[119,154,128],[158,136,163]][idx]
  let seed=232
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   let x=i/w,y=j/h;let s=x*2.3+y*.92+.27*sin(y*2.3+x*3+idx)+idx
   const light=sin(5*s)+.38*sin(10*s-.9)+.15*sin(15*s-1.8)
   seed=seed*16807%2147483647
-  let q=.93+.21*light+.15*(seed/2147483647-.5)+.04*sin(j*3+i*1.8)
+  const slub=sin(j*3.5+sin(i*.13))*.02+sin(2.6*i+j*.24)*.029
+  let q=.94+.235*light+.15*(seed/2147483647-.5)+slub
   for(let k=0;k<3;k++)a.data[(j*w+i)*4+k]=hues[k]*q+Math.max(0,light)*16
   a.data[(j*w+i)*4+3]=255
  }

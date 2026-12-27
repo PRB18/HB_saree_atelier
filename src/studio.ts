@@ -13,8 +13,8 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
    return Math.exp(-x*x*x*x-y*y*y*y)
   }
   const ceiling=.083+.04*Math.sin(lat)+.83*card(.3,1.33,1.6,.46)
-  const key=3.65*card(2.53,.59,.47,.72)+1.85*card(1.99,.12,.29,.74),fill=.86*card(.65,.10,.30,.84)
-  const edge=3.52*card(-.59,.37,.33,.86)+1.12*card(-2.39,.27,.32,.84)
+  const key=5.6*card(2.53,.59,.34,.69)+1.65*card(1.99,.12,.21,.74),fill=.73*card(.65,.10,.30,.84)
+  const edge=5.4*card(-.59,.37,.26,.86)+1.42*card(-2.39,.27,.32,.84)
   const l=4*(j*w+i)
   pixels[l]=half(ceiling+key+fill+.93*edge)
   pixels[l+1]=half(ceiling+.985*key+fill+.975*edge)
@@ -28,14 +28,27 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
  scene.environment=env.texture;pmrem.dispose();hdr.dispose()
  const lights=[new T.DirectionalLight(),new T.DirectionalLight(),new T.DirectionalLight()]
  scene.add(...lights)
+ // A single soft key casts the hand, pallu and pleats onto the layers below.
+ // Fit its shadow frustum to the rotating 1.7 m display, including the train.
+ const shadow=lights[0].shadow
+ const resolution=matchMedia('(pointer:coarse)').matches?1024:1536
+ shadow.mapSize.set(resolution,resolution)
+ Object.assign(shadow.camera,{left:-.94,right:.94,top:1.15,bottom:-1.15,near:4,far:10})
+ shadow.camera.updateProjectionMatrix()
+ shadow.normalBias=.0022
+ shadow.bias=-.00016
+ shadow.intensity=.72
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFSoftShadowMap
  function setFitted(fitted:boolean){
+  lights[0].castShadow=fitted
   // The open fabric has its own softbox response in the warp shader.
   // Keep the measuring light neutral, with warmth at the edges on form.
   renderer.toneMapping=fitted?T.ACESFilmicToneMapping:T.NeutralToneMapping
-  renderer.toneMappingExposure=fitted?.88:1
-  scene.environmentIntensity=fitted?.58:1
+  renderer.toneMappingExposure=fitted?.92:1
+  scene.environmentIntensity=fitted?.43:1
   const rig=fitted?
-   [[-5,3.7,3.2,2.06,0xffefdd],[3.6,2,-3,2.4,0xffe4ba],[1,1.5,4,.27,0xe2efff]]:
+   [[-4.6,4.8,3.9,2.75,0xfff1e4],[4.2,2.8,-2.5,2.62,0xffdbad],[1,1,4,.17,0xe0edff]]:
    [[-4.7,3.5,3.8,1.42,0xffffff],[3.5,2.1,-3.4,1.02,0xffffff],[2,1,4,.14,0xffffff]]
   rig.forEach(([x,y,z,power,tint],i)=>{
    const light=lights[i]
@@ -43,7 +56,7 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
   })
  }
  setFitted(false)
- return {setFitted,dispose(){scene.environment=null;env.dispose()}}
+ return {setFitted,dispose(){scene.environment=null;shadow.dispose();env.dispose()}}
 }
 
 // A density print of the actual hem and train. The floor plane rotates

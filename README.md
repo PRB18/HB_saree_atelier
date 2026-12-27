@@ -6,7 +6,7 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 
 ## Running a consultation
 
-Design opens **On form** with a slow turn. Tap the fitting or select a control to stop. The rotate button restarts it. The separate play button controls fabric movement. Under reduced motion both start still. Choose **Fabric** for the suspended cloth study.
+Design opens in **Draped** with a slow turn. Tap the fitting or select a control to stop. The rotate button restarts it. The separate play button controls fabric movement. Under reduced motion both start still. Choose **Fabric** for the suspended cloth study.
 
 Open **Studio** in the lower left to switch between green velvet and ivory, or between matte black and antique bronze. These are viewing preferences for the current page. The consultation file stores the textile choices independently. Select **Zari border**, **Weave** or **Pallu** to inspect the current design. Select the same thumbnail again or choose **Full view** to return.
 
@@ -15,19 +15,19 @@ Open **Studio** in the lower left to switch between green velvet and ivory, or b
 3. Open **Fitting** to rotate the fixed form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
 4. Use Print / PDF on the fitting page for a sheet with the front view, choices, measurements and client notes. If the print dialog includes browser headers and footers, turn them off to omit the local file path. Long notes can flow onto a second sheet.
 
-Zoom follows the mouse pointer or the midpoint between your fingers. Once zoomed in, select **Pan** to move around the fabric or **Rotate** to turn at the same magnification. Two fingers together always pan while zoomed in. Zooming back to 100% recentres the drape at its current angle. Choose **Reset view** to return to the front.
+Scroll or pinch over a detail, use the **+** and **−** buttons or drag the desktop zoom slider. Double-click or double-tap the cloth to inspect that spot at 300%. Repeat to fit the whole piece. Use **Pan** to move around the fabric or **Rotate** to turn at the same magnification. Two fingers together pan while zoomed in. Press the percentage to recentre the whole drape at its current angle. Choose **Reset view** to return to the front.
 
 With the preview focused, use + and − to zoom from 60% to 1200%. The arrow keys rotate and tilt in full view. When zoomed in, they follow the selected Pan or Rotate control. Space toggles continuous rotation, Home resets the view and Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
 
 ### Blouse colours
 
-Select **On form**, then open **Finishing**. The raw silk defaults to a deeper shade of the saree. Its border follows the zari choice. Change **Blouse**, **Border**, **Embroidery** and **Tassels** individually. Reset colours returns the blouse to automatic matching and restores the garnet accents. Saved designs, HB-1 files and print summaries retain custom colours. Earlier blouse choices use the same three indices and now select raw silk, matte silk and velvet.
+Select **Draped**, then open **Finishing**. The raw silk defaults to a deeper shade of the saree. Its border follows the zari choice. Change **Blouse**, **Border**, **Embroidery** and **Tassels** individually. Reset colours returns the blouse to automatic matching and restores the garnet accents. Saved designs, HB-1 files and print summaries retain custom colours. Earlier blouse choices use the same three indices and now select raw silk, matte silk and velvet.
 
 ## Motif studio
 
 Select **Browse all 20 motifs** in Design to explore the collection. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
 
-Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. **Full view** returns to normal rotation. Select **On form** to check the fitted silhouette without leaving the design screen.
+Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. **Full view** returns to normal rotation. Select **Draped** to check the fitted silhouette without leaving the design screen.
 
 ### Research behind the collection
 

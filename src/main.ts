@@ -9,6 +9,7 @@ import {viewer} from './view'
 const $=<E extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<E>(s)!
 const all=(s:string)=>Array.from(document.querySelectorAll<HTMLElement>(s))
 const icons:Record<string,string>={
+ minus:'M5 12h14',
  bookmark:'M6 4Q6 3 7 3H17Q18 3 18 4V21L12 17L6 21Z',new:'M5 12H19M12 5V19',
  cube:'M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22M8 4L16.7 9',
  expand:'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
@@ -38,8 +39,15 @@ function titleButton(act:string,title:string,glyph:string){
 function wind(){titleButton('pause',airOn?'Pause fabric motion':'Resume fabric motion',airOn?'pause':'play')}
 function controls(z:number,spin:boolean){
  const zoom=$('#zoom'),turn=$('[data-act=spin]'),label=Math.round(z*100)+'%'
- if(zoom.textContent!==label)zoom.textContent=label
- if(turn.getAttribute('aria-pressed')!==String(spin))turn.setAttribute('aria-pressed',String(spin))
+ if(zoom.textContent!==label){
+  zoom.textContent=label
+  zoom.setAttribute('aria-label',label+' · Fit to view')
+  $('#scale').setAttribute('aria-valuetext',label)
+ }
+ if(turn.getAttribute('aria-pressed')!==String(spin)){
+  turn.setAttribute('aria-pressed',String(spin))
+  turn.title=spin?'Stop rotation':'Auto-rotate'
+ }
 }
 function fallback(){
  if(failed){const el=$('#static');el.innerHTML=''
@@ -103,11 +111,12 @@ function sync(){
 }
 function design(){
  panel.innerHTML='<h1>Design your saree</h1>'+
+ '<div class="flourish" aria-hidden="true"><svg viewBox="0 0 50 33"><path d="M25 29C13 20 23 6 25 2c2 4 12 18 0 27Zm0 0C13 29 8 20 7 11c8 2 14 9 18 18Zm0 0c12 0 17-9 18-18-8 2-14 9-18 18Zm-1 0C14 33 7 27 2 21c6 0 10 2 13 5m11 3c10 4 17-2 22-8-6 0-10 2-13 5M25 14v15"/></svg></div>'+
  '<div class="field"><div class="label">Fabric</div>'+options('fabric',fabrics,'options fabric')+'</div>'+
  '<div class="field"><div class="row"><div class="label">Colour</div><span id="selected" class="hair"></span></div><div class="palette" role="group" aria-label="Colour">'+
- colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+([2,4,5,8].includes(i)?'#213833':'white')+'"></button>').join('')+
+ colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+([3,5,6,9].includes(i)?'#213833':'white')+'"></button>').join('')+
  '<label class="picker" title="Custom colour">'+icon('plus')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'+
- '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">Browse all '+motifs.length+' motifs</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
+ '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">All '+motifs.length+' motifs '+icon('arrow')+'</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
  '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
  '<button class="edgeOpen" data-act="edge"><span>Pallu &amp; edge</span><span id="edgeSummary"></span>'+icon('arrow')+'</button>'+
  '<details class="finishes"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment metals')+'<p>Pallu</p>'+options('pallu',pallus,'segment quickLayout')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+
@@ -138,7 +147,7 @@ function inputs(start:number,end:number){
  return '<div class="form">'+fields.slice(start,end).map(([k,name,,,,help])=>'<label>'+name+'<span class="entry"><input type="number" step="any" inputmode="decimal" required aria-label="'+name+'" aria-describedby="help-'+k+'" data-dim="'+k+'" value="'+display(b.dims[k],b.unit)+'" placeholder="—"><b>'+b.unit+'</b></span><em id="help-'+k+'">'+help+'</em></label>').join('')+'</div>'
 }
 function measures(){
- panel.innerHTML='<h1>Garment details</h1><p class="sub">The preview uses a fixed display form. Record blouse and saree dimensions for the atelier.</p>'+
+ panel.innerHTML='<h1>Garment details</h1><p class="sub">Enter your measurements for the atelier. The display form stays the same size.</p>'+
  '<div class="field row"><span class="label">Blouse</span><div class="unit segment">'+['cm','in'].map(u=>'<button data-unit="'+u+'" aria-pressed="'+(b.unit===u)+'">'+u+'</button>').join('')+'</div></div>'+
  inputs(0,2)+'<div class="field label">Saree dimensions</div>'+inputs(2,4)+
  '<div class="field row"><span class="label">Client details</span><span class="hair">Optional</span></div>'+

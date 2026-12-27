@@ -104,7 +104,7 @@ float stripBand(float t,float l,float r,float feather){
 }
 void surface(inout vec4 dye){
  vec2 p=hbMetres;
- vec4 yarn=texture2D(yarnMap,p/.032);
+ vec4 yarn=texture2D(yarnMap,p/.023);
  vec4 stamp=vec4(.5,.5,0.,.62);
  float base=1.;
  reverseFace=hbReverse;
@@ -138,8 +138,8 @@ void surface(inout vec4 dye){
   vec4 border=texture2D(selvedge,vec2(q.x*repeats/5.5,min(q.y,1.15-q.y)/loom.x));
   border.g=mix(border.g,1.-border.g,step(.575,p.y));
   float width=max(.001,fw/loom.x);
-  float rail=stripBand(pick,.018,.103,width)+stripBand(pick,.765,.865,width);
-  border.b=clamp(max(.91*rail,.055+.945*border.b),0.,1.);
+  float rail=stripBand(pick,.014,.045,width)+stripBand(pick,.744,.766,width);
+  border.b=clamp(max(.9*rail,border.b),0.,1.);
 
   // Long borders own the corners. The end frame terminates on their
   // continuous inner cord, with a whole number of rows between the two.
@@ -257,7 +257,7 @@ void surface(inout vec4 dye){
   vec2 footprint=fwidth(p);
   float spun=fibreNoise(p*vec2(31.,920.))*(1.-smoothstep(.0006,.002,footprint.y));
   float crossYarn=fibreNoise(p*vec2(810.,93.))*(1.-smoothstep(.0006,.002,footprint.x));
-  float pickWave=sin(3141.593*p.y+.52*spun)*(1.-smoothstep(.00045,.0018,footprint.y));
+  float pickWave=sin(3141.593*p.y+.92*spun)*(1.-smoothstep(.00045,.0018,footprint.y));
   float warpWave=cos(3926.991*p.x)*(1.-smoothstep(.00035,.0014,footprint.x));
   slub=slub*.57+.19*spun+.12*crossYarn+.034*warpWave+.025*pickWave;
   // Dense warp floats, ribbed mulberry silk, cotton-silk slubs and
@@ -285,6 +285,10 @@ void surface(inout vec4 dye){
   // Longer, duller return floats break up the gold on the back.
   float floats=cos(1478.4*p.y+1.7*crossYarn)*(1.-smoothstep(.001,.004,footprint.y));
   wire=mask*mix(1.,.52+.21*floats+.10*spun,reverseFace);
+  #ifdef HB_SAREE
+   // Keep fine gold threads visible when individual picks share a pixel.
+   wire+=wire*(1.-wire)*.35*(1.-resolve);
+  #endif
   // Fine ridges of the wound thread cross the base yarn. The underside
   // exposes more weft and the returns have a broader, dimmer reflection.
   float wrap=pickWave*(.73+.27*warpWave);

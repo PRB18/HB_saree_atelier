@@ -14,7 +14,7 @@ export const pallus=['Medallion','Striped','Dense brocade','Minimal zari'] as co
 export const blouses=['Raw silk','Matte silk','Velvet'] as const
 export const finishes=['Gold','Silver','Copper','Tonal','Antique gold'] as const
 export const colours=[
- ['Peacock teal','#13615d'],['Sindoor red','#a12935'],['Rosewater','#df9f9f'],['Saffron','#d69132'],
+ ['Peacock teal','#075563'],['Maroon','#70192c'],['Sindoor red','#a12935'],['Rosewater','#df9f9f'],['Saffron','#d69132'],
  ['Champagne','#ebd7ad'],['Sage','#90a48a'],['Midnight blue','#293b65'],['Aubergine','#683f62'],
  ['Ivory','#fff1d5'],['Black','#101117']
 ] as const
@@ -43,7 +43,7 @@ export type Measures=Record<Dim,number>
 export const garmentDefaults=Object.fromEntries(fields.map(([k,,,,v])=>[k,v])) as Measures
 export type Brief={name:string,contact:string,notes:string,occasion:string,unit:'cm'|'in',dims:Partial<Measures>,design:Design}
 export function empty():Brief{return {name:'',contact:'',notes:'',occasion:'',unit:'cm',dims:{...garmentDefaults},design:{...initial}}}
-export function colourName(c:string){return colours.find(a=>a[1]===c)?.[0]??c.toUpperCase()}
+export function colourName(c:string){return colours.find(a=>a[1]===c)?.[0]??(c==='#13615d'?'Peacock teal':c.toUpperCase())}
 export function selected(d:Design){return [fabrics[d.fabric],colourName(d.colour),motifName(d),borders[d.border]+' border',finishes[d.zari]+' zari',pallus[d.pallu??0]+' pallu',blouses[d.blouse??0]+' blouse',...d.edge?edgeNotes(d.edge,motifs).map(pair=>pair.join(' · ')):[]]}
 export function display(v:number|undefined,unit:string){return v===undefined?'':String(+(v/(unit==='in'?2.54:1)).toFixed(2))}
 export function toCm(v:string,unit:string){

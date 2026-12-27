@@ -82,6 +82,14 @@ export function drawRow(d:Design,precision=2){
     const a=j*Math.PI/20
     spot(.922*r*Math.cos(a),.922*r*Math.sin(a),r*(j%5?.027:.038))
    }
+   // Fine pointed petals between the pearl rim and the central motif.
+   c.save()
+   for(let j=0;j<32;j++){
+    c.rotate(Math.PI/16)
+    trail([0,.58*r,.043*r,.672*r,0,.744*r,-.043*r,.672*r,0,.58*r],1.1,soft)
+    spot(0,.67*r,r*.018)
+   }
+   c.restore()
    mark(.63)
   }else if(layout===2){
    const n=Math.max(1,Math.round(field/h)),a=field/n

@@ -150,7 +150,9 @@ for(const mode of ['desktop','mobile','fallback']){
   await page.fill('#custom','#2c4372')
   assert.equal(await page.textContent('#selected'),'#2C4372')
  }
- assert.equal(await page.locator('[data-act=plus],[data-act=minus]').count(),0)
+ await act('plus');assert.equal(await page.textContent('#zoom'),'120%')
+ await act('minus');assert.equal(await page.textContent('#zoom'),'100%')
+ await act('plus');await act('fit');assert.equal(await page.textContent('#zoom'),'100%')
  await checkNavigation(page,mobile)
  await act('full');await page.locator('#scene').press('=')
  assert.equal(await page.textContent('#zoom'),'120%')

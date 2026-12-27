@@ -23,13 +23,13 @@ export function cameraGuide(subject:Group){
 // Use screen-space distance so the constraint follows the actual aspect
 // ratio and rotation. An already valid focus returns immediately.
 export function keepInView(points:Float32Array,yaw:number,pitch:number,
- x:number,y:number,width:number,height:number){
+ x:number,y:number,width:number,height:number,margin=.24){
  const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch)
  let nearest=Infinity,moveX=0,moveY=0
  for(let i=0;i<points.length;i+=3){
   const dx=(c*points[i]+s*points[i+2]-x)/width
   const dy=(u*points[i+1]-v*(c*points[i+2]-s*points[i])-y)/height
-  const mx=dx-clamp(dx,-.24,.24),my=dy-clamp(dy,-.24,.24)
+  const mx=dx-clamp(dx,-margin,margin),my=dy-clamp(dy,-margin,margin)
   const distance=mx*mx+my*my
   if(distance<nearest){
    nearest=distance;moveX=mx;moveY=my
@@ -37,6 +37,25 @@ export function keepInView(points:Float32Array,yaw:number,pitch:number,
   }
  }
  return {x:x+moveX*width,y:y+moveY*height}
+}
+
+// Interpolate the offset in world units per pixel. An off-centre
+// inspection returns to the full frame in proportion to magnification.
+export function zoomReturn(current:number,next:number){
+ if(next<=1)return 0
+ if(next>=current)return 1
+ return (1-1/next)/(1-1/current)
+}
+
+// Equal slider travel changes magnification by the same ratio. Leave a
+// separate short section below 100% for extra space around the train.
+export const fromScale=(v:number)=>v<0?Math.pow(.6,-v/2):Math.pow(12,v/10)
+export const toScale=(z:number)=>Math.log(z)*(z<1?-2/Math.log(.6):10/Math.log(12))
+const steps=[.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12]
+export function zoomStep(current:number,inward:boolean){
+ const index=steps.findIndex(v=>v>current+(inward?.005:-.005))
+ if(index<0)return 12
+ return steps[Math.max(0,inward?index:index-1)]
 }
 
 // Reproject the point under the old cursor or pinch midpoint, then

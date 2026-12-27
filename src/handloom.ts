@@ -121,15 +121,50 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
         // Keep the metal legible on ivory. Darken the off-axis return,
         // preserving the bright specular flash as a fold turns to the key.
         float gilded=wire*finish.x;
-        outgoingLight*=mix(1.,.63+.30*broad+.38*fleck,gilded);
-        outgoingLight+=metalDye*gilded*spark*fleck*.65;
+        outgoingLight*=mix(1.,.69+.30*broad+.38*fleck,gilded);
+        outgoingLight+=metalDye*gilded*(.052+spark*fleck*.65);
        #endif
       #endif
       #ifdef HB_PLASTER
-       // A narrow grazing reflection picks out the fingers and neck even
-       // where black silk crosses the matte black form.
-       float contour=pow(max(0.,1.-abs(normal.z)),3.);
-       outgoingLight+=vec3(.105,.077,.051)*contour*(1.-metalness);
+       // Long, soft reflections give the black finish a satin edge.
+       vec3 reflected=reflect(vec3(0.,0.,-1.),normal);
+       float strip=pow(max(0.,dot(normalize(reflected*vec3(1.,.44,1.)),normalize(vec3(-.82,.18,.56)))),12.);
+       float contour=pow(max(0.,1.-abs(normal.z)),3.5);
+       outgoingLight+=((vec3(.045,.047,.053)*strip+vec3(.06,.042,.024)*contour)*(1.-metalness));
+      #endif
+      #if defined(HB_SAREE) || defined(HB_BLOUSE)
+       // The long reflection follows the chart as a silk fold turns.
+       // Keep the halo narrow for dark dyes and separate it from the foil.
+       vec3 halfKey=normalize(vec3(-.41,.38,1.));
+       vec2 axes=(halfKey*tbn).xy;
+       float softbox=exp(-dot(axes*axes,vec2(9.,24.)));
+       float fold=max(0.,dot(normal,normalize(vec3(-.8,.8,.64))));
+       float rim=pow(1.-abs(normal.z),3.);
+       float returnGain=(.22+.65*fold+.16*rim);
+       float weight=1.-smoothstep(.12,.85,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+       vec3 satin=sqrt(max(diffuseColor.rgb,vec3(.0015)));
+       float lustre=.09+.125*weight;
+       #ifdef HB_BLOUSE
+        lustre*=finish.y<.5?.57:.23;
+       #else
+        lustre*=fabricId==2.?.48:1.;
+       #endif
+       outgoingLight*=mix(.76+.38*returnGain,1.,wire);
+       outgoingLight+=satin*lustre*(softbox+.19*rim)*(1.-wire);
+       // Warm bounce from the floor lifts pale silk inside the pleats.
+       // Use the original dye, so the gold can remain distinct on ivory.
+       float ivory=smoothstep(.32,.90,dot(diffuse,vec3(.22,.7,.08)));
+       outgoingLight+=diffuseColor.rgb*ivory*.115*(1.-wire);
+       outgoingLight*=1.-.28*ivory*wire*finish.x;
+       // Slubs span several warp and weft crossings. Fade before aliasing
+       // at grazing angles, so the grain stays attached during an orbit.
+       vec2 density=fwidth(hbMetres);
+       float coarse=fibreNoise(hbMetres*vec2(107.,412.))*(1.-smoothstep(.002,.005,density.y));
+       float fine=fibreNoise(hbMetres*vec2(354.,125.))*(1.-smoothstep(.002,.005,density.x));
+       outgoingLight*=1.+(.13+.09*wire)*(coarse+fine);
+       #ifdef USE_AOMAP
+        outgoingLight*=mix(.26+.24*ivory,1.,ambientOcclusion);
+       #endif
       #endif
       outgoingLight*=mix(.075,1.,pow(clamp(hbAO,0.,1.),1.74));
       #include <opaque_fragment>`)
@@ -155,6 +190,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   if(!materials.has(role))materials.set(role,make(role))
   const mat=materials.get(role)!
   if(fitted){
+   mesh.castShadow=mesh.receiveShadow=true
    const source=mesh.material as T.MeshStandardMaterial
    mat.side=source.side
    mat.aoMap=source.aoMap
@@ -197,10 +233,10 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  let drawing='',knots='0|1'
  function finishForm(bronze:boolean){
   const form=materials.get('plaster')!
-  form.color.set(bronze?'#895b39':'#18191a')
+  form.color.set(bronze?'#895b39':'#19191c')
   form.metalness=bronze?.76:0
-  form.roughness=bronze?.46:.66
-  form.specularIntensity=bronze?.8:.65
+  form.roughness=bronze?.42:.48
+  form.specularIntensity=bronze?.82:.58
  }
  function update(d:Design,onForm:boolean){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
@@ -209,7 +245,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   uniforms.embroideredDye.value.set(dyes.Embroidery)
   const tint=uniforms.metalDye.value
   tint.copy(d.zari===3?colour.clone().lerp(new T.Color('#faf8ef'),.19):
-   new T.Color(['#ffd580','#eef0f5','#eb9d71','','#bd853f'][d.zari]))
+   new T.Color(['#efc782','#eef0f5','#eb9d71','','#bd853f'][d.zari]))
   const e=d.edge??defaultEdge,shape=chart(d.border,d.pallu??0,e)
   uniforms.rowHeight.value=shape.height/1000
   uniforms.knotDye.value.copy(e.match===1?colour:e.match===2?new T.Color(e.contrast):tint)

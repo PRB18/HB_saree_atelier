@@ -9,7 +9,20 @@
 <main>
  <section id="studio" aria-label="3D preview">
   <div id="view"><div class="shadow"></div><canvas id="scene" aria-label="Interactive saree. Scroll or pinch to zoom. Drag up and down to move, sideways to rotate. When zoomed, choose Pan or Rotate for dragging and arrow keys. Use plus and minus to zoom, Space to turn, and Home to reset." tabindex="0"></canvas><div id="static" hidden></div></div>
-  <div id="viewtop"><span class="tag" data-icon="cube">3D preview</span><div class="mode" hidden role="group" aria-label="Preview mode"><button data-act="cloth">Fabric</button><button data-act="form">On form</button></div><div><div class="lens"><button data-act="detail" aria-pressed="false" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg><span>Detail</span></button><label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label></div><button data-act="pause" class="icon" aria-label="Pause fabric motion"></button><button data-act="full" class="icon" data-icon="expand" aria-label="Expand preview"></button></div></div>
+  <div id="viewtop">
+   <span class="tag">Fitting room</span>
+   <div class="mode" hidden role="group" aria-label="Preview mode">
+    <button data-act="form">Draped</button><button data-act="cloth">Fabric</button>
+   </div>
+   <div>
+    <div class="lens">
+     <button data-act="detail" aria-pressed="false" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6M7 10h6"/><path class="zoom-cross" d="M10 7v6"/></svg><span>Detail</span></button>
+     <label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label>
+    </div>
+    <button data-act="pause" class="icon" aria-label="Pause fabric motion"></button>
+    <button data-act="full" class="icon" data-icon="expand" aria-label="Expand preview"></button>
+   </div>
+  </div>
   <div class="loading" role="status">Preparing silk…</div>
   <div id="closeups" role="group" aria-label="Textile details" hidden>
    <button data-closeup="border" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Zari border</button>
@@ -38,7 +51,12 @@
      <button data-act="pan" aria-pressed="true">Pan</button>
      <button data-act="rotate" aria-pressed="false">Rotate</button>
     </div>
-    <output id="zoom" aria-label="Zoom" aria-live="off">100%</output>
+    <div class="magnify" role="group" aria-label="Magnification">
+     <button data-act="minus" data-icon="minus" aria-label="Zoom out"></button>
+     <input id="scale" aria-label="Zoom level" type="range" min="-2" max="10" step=".01" value="0" aria-valuetext="100%">
+     <button data-act="plus" data-icon="plus" aria-label="Zoom in"></button>
+     <button id="zoom" data-act="fit" aria-label="Fit to view" title="Fit to view">100%</button>
+    </div>
     <i></i><button data-act="spin" data-icon="spin" aria-label="Auto-rotate" aria-pressed="false"></button>
     <button data-act="reset" data-icon="reset" aria-label="Reset view"></button>
    </div>
