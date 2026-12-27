@@ -3,9 +3,19 @@ const {chromium}=require('playwright')
 const {pathToFileURL}=require('node:url')
 const {resolve}=require('node:path')
 const {readFileSync,mkdirSync}=require('node:fs')
+const {gunzipSync}=require('node:zlib')
+const {createHash}=require('node:crypto')
 const assert=require('node:assert/strict')
 const live=process.argv[2],local=resolve('dist/index.html')
 const url=live||pathToFileURL(local).href
+// Windows and Linux write different OS bytes in the gzip headers.
+// Compare the decoded GLBs and all remaining HTML, including JS and CSS.
+function normalize(text){
+ return text.replaceAll('\r\n','\n').replace(/(id="(?:silk|fitting)">)([A-Za-z0-9+/=]+)</g,(_,prefix,encoded)=>{
+  const model=gunzipSync(Buffer.from(encoded,'base64'))
+  return prefix+createHash('sha256').update(model).digest('hex')+'<'
+ })
+}
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking','--disable-quic']})
  const errors=[]
@@ -21,8 +31,6 @@ const url=live||pathToFileURL(local).href
    if(live){
     assert.equal(response.status(),200)
     const body=await response.text()
-    // Vercel may normalize line endings when building on Linux.
-    const normalize=t=>t.replaceAll('\r\n','\n')
     assert(normalize(body)===normalize(readFileSync(local,'utf8')),'Production HTML differs from the local release')
     console.log(name,'HTTP 200, verified release')
    }
