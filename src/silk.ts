@@ -24,8 +24,10 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  #ifdef HB_SAREE
   fittedMetres=loomUV*vec2(5.5,2.2);
  #elif defined(HB_BLOUSE)
-  // The fitted blouse has packed UV islands, not a metre-wide panel.
-  hbMetres*=2.65;
+  hbMetres*=1.22;
+ #elif defined(HB_COLLAR)
+  // U repeats around each bias binding. V spans exactly one width.
+  hbMetres*=vec2(.042,.028);
  #endif
  #if defined(HB_FLIGHT) || defined(HB_SAREE)
   hbMetres*=vec2(5.5,1.15);
@@ -77,7 +79,7 @@ export const silkPixel=`
 #endif
 varying float hbAO,hbReverse;
 varying vec2 hbMetres;
-uniform sampler2D jacquard,selvedge,brocade,yarnMap,endpiece;
+uniform sampler2D jacquard,selvedge,yarnMap,endpiece;
 uniform float rowHeight,silkEnds;
 uniform vec3 knotDye;
 const float endWidth=${panelMM/1000};
@@ -105,6 +107,13 @@ void surface(inout vec4 dye){
   float edge=min(p.y,1.15-p.y);
   float fw=clamp(.58*fwidth(edge),.00016,.012);
   float rim=1.-smoothstep(loom.x-fw,loom.x+fw,edge);
+  float exposed=1.;
+  #ifdef HB_SAREE
+   // Station 190 on the top edge is still inside the waist. The free
+   // border emerges on the diagonal, leaving the entire lower hem intact.
+   exposed=1.-(1.-step(.575,p.y))*smoothstep(2.53,2.65,p.x);
+   rim*=exposed;
+  #endif
   float pick=edge/loom.x;
   // All four layouts share the same cut and texel density on both meshes.
   // A pick may start a fraction of a millimetre early. It cannot move a rail.
@@ -148,34 +157,24 @@ void surface(inout vec4 dye){
   }
   stamp=mix(body,border,rim);
   base*=1.-.25*rim-.18*pallu*(1.-rim);
-  line=1.-smoothstep(.001-fw,.0025+fw,edge);
+  line=exposed*(1.-smoothstep(.001-fw,.0025+fw,edge));
   float sheer=loom.w*(1.-rim)*(1.-pallu*.72)*(1.-stamp.b);
   #ifdef HB_SAREE
    sheer*=.7*(1.-smoothstep(.86,1.32,p.x));
   #endif
   dye.a=1.-sheer;
- #elif defined(HB_BLOUSE) || defined(HB_COLLAR)
-  vec4 embroidery=texture2D(jacquard,p/(loom.y*.72));
-  vec4 band=texture2D(selvedge,vec2(p.x/.087,p.y/.053));
-  // Nivi supplies the cuffs and stand together in the blouse_trim slot.
-  float cuff=0.;
-  #ifdef HB_COLLAR
-   cuff=1.;
-   band=texture2D(selvedge,vec2(p.x/.078,(p.y+.022)/.055));
-  #endif
-  stamp=embroidery;
-  stamp.b*=finish.y<.5?.63:finish.y<1.5?0.:.91;
-  if(finish.y>1.5){
-   vec4 dense=texture2D(brocade,p/vec2(.127,.182));
-   stamp=mix(dense,stamp,.38);
-  }
-  line=stripBand(p.y,.001,.004,.001);
-  if(finish.y<.5)band.b*=.61;
-  if(finish.y>.5&&finish.y<1.5)band.b*=.08;
-  stamp=mix(stamp,band,cuff);
-  base=.80-.21*cuff;
+ #elif defined(HB_COLLAR)
+  vec2 binding=p/vec2(.042,.028);
+  stamp=texture2D(selvedge,binding);
+  stamp.b=.16+.84*stamp.b;
+  float v=binding.y;
+  line=stripBand(v,.024,.098,.016)+stripBand(v,.82,.91,.016);
+  base=.56;
+ #elif defined(HB_BLOUSE)
+  // Self-coloured, with slubs in the raw silk and a quieter velvet pile.
+  base=finish.y>1.5?.51:.69;
  #elif defined(HB_SEAM)
-  stamp.b=.27;base=.45;
+  base=finish.y>1.5?.25:.34;
  #elif defined(HB_FRINGE)
   float binding=stripBand(p.x,.255,.365,.012);
   float bead=stripBand(p.x,.167,.251,.008);

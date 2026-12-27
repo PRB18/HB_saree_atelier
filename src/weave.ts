@@ -200,8 +200,8 @@ export function printTile(c:C,t:HTMLCanvasElement,d:Design,x:number,y:number,siz
  c.drawImage(t,-radius,-radius,2*radius,2*radius);c.restore()
 }
 export function patterns(d:Design,spacing:number){
- const m=canvas(1024,1024),b=canvas(1152,768),p=canvas(768,1024)
- m.scale(2,2);b.scale(3,3);p.scale(2,2);const stamp=tile(d)
+ const m=canvas(1024,1024),b=canvas(1152,768)
+ m.scale(2,2);b.scale(3,3);const stamp=tile(d)
  const k=d.fabric
  const rail=borderMM[d.border],along=5500-panelMM,across=1150-2*rail
  const cell=(span:number)=>span/Math.max(1,Math.round(span*.002/spacing))
@@ -253,23 +253,7 @@ export function patterns(d:Design,spacing:number){
   for(let j=0;j<48;j++){b.fillStyle='white';dot(b,40*cos(PI*j/24),40*sin(PI*j/24),1.4)}
   ornament(b,[0,2,0,1][k],0,0,39,'white');b.restore()
  }
- // Keep the fitted blouse brocade independent of the pallu controls.
- for(const x of [0,8,21,64,72,306,316,357,372,380]){
-  p.fillStyle='#fff';p.fillRect(x,0,x===21||x===316?13:3,512)
- }
- if(plain)return [texture(m),texture(b),texture(p)]
- for(let j=0;j<8;j++){
-  flower(p,49,32+j*64,.73);flower(p,343,32+j*64,.72)
-  p.strokeStyle='#aaa';p.lineWidth=1;path(p,'M74 '+(j*64)+'l230 64 M74 '+(j*64+64)+'l230 -64')
- }
- for(let j=0;j<2;j++){
-  p.save();p.translate(189,128+256*j);p.fillStyle='#1d1d1d';p.strokeStyle='white';p.lineWidth=4
-  path(p,'M0 -121 Q22 -94 78 -70 Q136 0 78 70 Q22 94 0 121 Q-22 94 -78 70 Q-136 0 -78 -70 Q-22 -94 0 -121Z',true)
-  p.beginPath();p.ellipse(0,0,88,105,0,0,7);p.stroke()
-  for(let i=0;i<36;i++){p.fillStyle='#eee';dot(p,96*cos(PI*i/18),112*sin(PI*i/18),3.2)}
-  p.save();p.beginPath();p.ellipse(0,0,86,103,0,0,7);p.clip();printTile(p,stamp,d,0,0,88);p.restore();p.restore()
- }
- return [texture(m),texture(b),texture(p)]
+ return [texture(m),texture(b)]
 }
 export function swatch(idx:number){
  const w=260,h=148,c=canvas(w,h),a=c.createImageData(w,h)

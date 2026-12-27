@@ -11,7 +11,7 @@ export function validArt(a:Art){
 export const motifName=(d:Design)=>d.art?.name.trim()||(d.art?.strokes.length?'Custom motif':motifs[d.motif])
 export const borders=['Fine','Classic','Grand'] as const
 export const pallus=['Medallion','Striped','Dense brocade','Minimal zari'] as const
-export const blouses=['Self','Plain','Brocade'] as const
+export const blouses=['Raw silk','Matte silk','Velvet'] as const
 export const finishes=['Gold','Silver','Copper','Tonal','Antique gold'] as const
 export const colours=[
  ['Peacock teal','#13615d'],['Sindoor red','#a12935'],['Rosewater','#df9f9f'],['Saffron','#d69132'],

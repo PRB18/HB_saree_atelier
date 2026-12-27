@@ -38,7 +38,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  const uniforms={
   ...motion.uniforms,...hanging.uniforms,
   jacquard:{value:null as T.Texture|null},selvedge:{value:null as T.Texture|null},
-  brocade:{value:null as T.Texture|null},yarnMap:{value:grain},
+  yarnMap:{value:grain},
   endpiece:{value:null as T.Texture|null},rowHeight:{value:0},
   knotDye:{value:new T.Color()},silkEnds:{value:0},
   metalDye:{value:new T.Color()},loom:{value:new T.Vector4()},finish:{value:new T.Vector3()}
@@ -49,7 +49,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    specularIntensity:.59,envMapIntensity:.81,dithering:true})
   const plaster=role==='plaster'
   if(plaster){
-   mat.color.set('#e1d9ce');mat.roughness=.89;mat.specularIntensity=.125
+   mat.color.set('#e6dfd4');mat.roughness=.62;mat.specularIntensity=.27
   }else{
    mat.sheen=.32;mat.anisotropy=.31
    mat.anisotropyRotation=Math.PI/2
@@ -130,7 +130,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    const source=mesh.material as T.MeshStandardMaterial
    mat.side=source.side
    mat.aoMap=source.aoMap
-   mat.aoMapIntensity=source.aoMapIntensity
+   mat.aoMapIntensity=role==='plaster'?.34:role==='blouse'?.66:source.aoMapIntensity
    if(source.aoMap)maps.add(source.aoMap)
    if(source.normalMap)maps.add(source.normalMap)
    if(!g.hasAttribute('contact')){
@@ -157,7 +157,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    const slot=o.material.name
    const role:Role=o===fringe?(air?'fringe':'train'):o===sheet?(air?'flight':'saree'):
     slot==='mannequin_body'?'plaster':slot==='blouse_trim'?'collar':
-    o.name.startsWith('Back_panel_seam')?'seam':'blouse'
+    o.name==='Tailoring_seams'?'seam':'blouse'
    attach(o,role,!air&&o!==fringe)
   })
  }
@@ -193,6 +193,15 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    m.color.copy(colour)
    m.roughness=f.rough;m.sheen=f.sheen;m.anisotropy=f.aniso
    m.sheenColor.copy(colour).lerp(new T.Color('#e4e2db'),.18)
+   if(part==='blouse'||part==='collar'||part==='seam'){
+    const velvet=d.blouse===2,raw=!d.blouse
+    m.roughness=velvet?.83:raw?.60:.71
+    m.specularIntensity=velvet?.12:.29
+    m.sheen=velvet?.77:raw?.28:.15
+    m.sheenRoughness=velvet?.46:.68
+    m.sheenColor.copy(colour).lerp(new T.Color('#ede8e2'),velvet?.10:.04)
+    m.anisotropy=velvet?.13:.29
+   }
    if(part==='flight'||part==='fringe'){
     m.specularIntensity=.16
     m.roughness=f.rough+.125
@@ -221,7 +230,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   if(next!==key){
    const masks=patterns(d,uniforms.loom.value.y)
    if(!onForm)masks.forEach(compactMask)
-   ;[uniforms.jacquard,uniforms.selvedge,uniforms.brocade].forEach((slot,i)=>{
+   ;[uniforms.jacquard,uniforms.selvedge].forEach((slot,i)=>{
     slot.value?.dispose();slot.value=masks[i];slot.value.anisotropy=maxFilter
    })
    key=next
@@ -229,7 +238,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  }
  return {update,motion,hanging,fittedSheet,dispose(){
   for(const map of maps)map.dispose()
-  for(const t of [grain,uniforms.endpiece.value,uniforms.jacquard.value,uniforms.selvedge.value,uniforms.brocade.value])t?.dispose()
+  for(const t of [grain,uniforms.endpiece.value,uniforms.jacquard.value,uniforms.selvedge.value])t?.dispose()
   for(const m of materials.values())m.dispose()
  }}
 }
