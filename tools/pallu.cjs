@@ -54,6 +54,7 @@ const selections=[
   const camera=name=>page.selectOption('#preset',name)
   const orbit=async n=>{for(let i=0;i<n;i++)await page.locator('#scene').press('ArrowRight')}
   await page.evaluate(()=>{window.initialScene=document.querySelector('#scene')})
+  await act('cloth')
   if(mobile){
     await act('edge');await click('#inspectEnd');await shot('phone-pallu')
     await changed(()=>trim('pallu',2))

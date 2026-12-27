@@ -30,6 +30,7 @@ const assert=require('node:assert/strict')
    const after=await sample()
    console.log(name,result);assert.notEqual(before[0],after[0])
   }
+  await click('[data-act=cloth]')
   await timed('Breeze')
   await click('nav [data-step="1"]')
   await click('[data-act=spin]');await timed('Rotation');await click('[data-act=reset]')

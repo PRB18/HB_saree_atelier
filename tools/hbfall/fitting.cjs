@@ -29,7 +29,7 @@ const names=['Banarasi','Kanjivaram','Chanderi','Organza']
   await settle()
   const path=name=>join(root,id+'-'+name+'.png')
   await page.screenshot({path:path('desktop')})
-  await page.addStyleTag({content:'#viewtop,.controls{visibility:hidden!important}#scene{outline:none!important}'})
+  await page.addStyleTag({content:'#viewtop,.controls,#closeups{visibility:hidden!important}#scene{outline:none!important}'})
   async function shot(name){
    await settle()
    const bounds=await canvas.evaluate(c=>{

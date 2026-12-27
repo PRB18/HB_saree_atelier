@@ -25,7 +25,7 @@ all('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i
 const safe=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 let b=empty(),step=0,invalid=false,dirty=false,failed=false,airOn=!matchMedia('(prefers-reduced-motion:reduce)').matches
 let view:Awaited<ReturnType<typeof viewer>>|undefined
-let id='',revision=0,onForm=false
+let id='',revision=0,onForm=true
 const studio=$('#studio'),panel=$('#panel'),modal=$<HTMLDialogElement>('dialog'),storageKey='hb.saree.studio.v1'
 const samples=fabrics.map((_,i)=>swatch(i))
 const toast=(s:string)=>{
@@ -59,6 +59,9 @@ function fallback(){
  el.insertAdjacentHTML('beforeend','<div>'+safe(selected(b.design).join(' · '))+'</div><p>3D is unavailable. This is a flat colour study.<br>Enable graphics acceleration to use the fitting.</p><button class="link" data-act="retry">Retry 3D preview</button>')}
 }
 function failure(){
+ toggleSetting(false)
+ $('#closeups').hidden=true
+ studio.classList.remove('fitted')
  failed=true;$('#static').hidden=false;$('#scene').hidden=true;$('.controls').hidden=true;$('.loading').hidden=true;$('.shadow').hidden=true;$('#viewtop').hidden=true
  if(studio.classList.contains('expanded'))expand()
  fallback()
@@ -101,7 +104,7 @@ function design(){
  panel.innerHTML='<h1>Design your saree</h1>'+
  '<div class="field"><div class="label">Fabric</div>'+options('fabric',fabrics,'options fabric')+'</div>'+
  '<div class="field"><div class="row"><div class="label">Colour</div><span id="selected" class="hair"></span></div><div class="palette" role="group" aria-label="Colour">'+
- colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+(i===4||i===2||i===5?'#213833':'white')+'"></button>').join('')+
+ colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+([2,4,5,8].includes(i)?'#213833':'white')+'"></button>').join('')+
  '<label class="picker" title="Custom colour">'+icon('plus')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'+
  '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">Browse all '+motifs.length+' motifs</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
  '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
@@ -239,7 +242,7 @@ function ask(title:string,msg:string,label:string,accept:()=>void){
  pending=accept;dialog(title,'<p>'+safe(msg)+'</p>'+buttons('accept',label))
 }
 function replace(next:Brief,k=''){
- const open=()=>{modal.close();b={...next,dims:garmentValues(next.dims)};id=k;dirty=false;onForm=false;go(!Object.keys(errors(b)).length?2:0)}
+ const open=()=>{modal.close();b={...next,dims:garmentValues(next.dims)};id=k;dirty=false;onForm=true;go(!Object.keys(errors(b)).length?2:0)}
  if(dirty)ask('Replace current design?','Any unsaved changes to this consultation will be lost.','Continue',open)
  else open()
 }
@@ -280,9 +283,32 @@ function expand(){
  titleButton('full',full?'Exit expanded view':'Expand preview',full?'shrink':'expand')
  $('[data-act=full]').focus({preventScroll:true})
 }
+const setting=$('#setting'),appearance=$('#appearance')
+function toggleSetting(open:boolean){
+ appearance.hidden=!open
+ setting.setAttribute('aria-expanded',String(open))
+}
+setting.addEventListener('click',()=>toggleSetting(appearance.hidden))
+document.addEventListener('pointerdown',e=>{
+ if(!(e.target as Element).closest('.setting'))toggleSetting(false)
+})
+document.addEventListener('focusin',e=>{
+ if(!(e.target as Element).closest('.setting'))toggleSetting(false)
+})
+appearance.addEventListener('click',e=>{
+ const choice=(e.target as Element).closest('button')
+ if(!choice)return
+ const value=choice.dataset.act
+ choice.parentElement!.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choice)))
+ if(value==='ivory'||value==='velvet')studio.dataset.backdrop=value
+ else{
+  studio.dataset.finish=value
+  view?.finishForm(value==='bronze')
+ }
+})
 document.addEventListener('click',ev=>{
  const el=(ev.target as HTMLElement).closest('button')
- if(!el)return
+ if(!el||appearance.contains(el))return
  const {act,step:next,key,val,unit,load,del}=el.dataset
  if(next!==undefined){go(+next);return}
  if(key&&val!==undefined){
@@ -329,7 +355,7 @@ document.addEventListener('click',ev=>{
   case 'new':replace(empty());break
   case 'close':modal.close();break
   case 'print':printSheet();break
-  case 'cloth':case 'form':onForm=act==='form';refresh();break
+  case 'cloth':case 'form':toggleSetting(false);onForm=act==='form';refresh();break
   case 'retry':{
     view?.dispose();view=undefined
     const scene=$('#scene')
@@ -344,6 +370,7 @@ document.addEventListener('click',ev=>{
  }
 })
 window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!appearance.hidden){toggleSetting(false);setting.focus({preventScroll:true});return}
  if(e.key==='Escape'&&studio.classList.contains('expanded'))expand()
  if(e.key==='Enter'&&modal.open&&$('#save-name'))commit()
 })
@@ -353,6 +380,7 @@ wind();render()
 async function startPreview(){
  try{
   view=await viewer($('#view'),failure,controls)
+  if(studio.dataset.finish==='bronze')view.finishForm(true)
   failed=false
   for(const el of all('#scene,.controls,.shadow,#viewtop'))el.hidden=false
   $('.loading').hidden=true

@@ -15,7 +15,8 @@ export const blouses=['Raw silk','Matte silk','Velvet'] as const
 export const finishes=['Gold','Silver','Copper','Tonal','Antique gold'] as const
 export const colours=[
  ['Peacock teal','#13615d'],['Sindoor red','#a12935'],['Rosewater','#df9f9f'],['Saffron','#d69132'],
- ['Champagne','#ebd7ad'],['Sage','#90a48a'],['Midnight blue','#293b65'],['Aubergine','#683f62']
+ ['Champagne','#ebd7ad'],['Sage','#90a48a'],['Midnight blue','#293b65'],['Aubergine','#683f62'],
+ ['Ivory','#fff1d5'],['Black','#101117']
 ] as const
 export type Design={fabric:number;motif:number;colour:string;border:number;zari:number;pallu?:number;blouse?:number;art?:Art;edge?:Edge;dyes?:BlouseDyes}
 export const blouseParts=['Blouse','Border','Embroidery','Tassels'] as const

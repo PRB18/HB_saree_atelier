@@ -6,6 +6,10 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 
 ## Running a consultation
 
+Design opens **On form** with a slow turn. Tap the fitting or select a control to stop. The rotate button restarts it. The separate play button controls fabric movement. Under reduced motion both start still. Choose **Fabric** for the suspended cloth study.
+
+Open **Studio** in the lower left to switch between green velvet and ivory, or between matte black and antique bronze. These are viewing preferences for the current page. The consultation file stores the textile choices independently. Select **Zari border**, **Weave** or **Pallu** to inspect the current design. Select the same thumbnail again or choose **Full view** to return.
+
 1. Select a fabric, colour, motif, border width and zari finish. The plus sign beside the colour palette opens the system colour picker. Drag sideways to rotate the preview or up and down to move it. Scroll the mouse wheel or pinch with two fingers to zoom.
 2. Choose **Details** to record blouse and sleeve lengths, then saree length and width in centimetres or inches. The reference cloth is 550 × 115 cm. Client information is optional.
 3. Open **Fitting** to rotate the fixed form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
@@ -82,7 +86,9 @@ The optional local server listens on 127.0.0.1 port 4173. It serves the site at 
 - `src/editor.ts` implements the drawing tile and local library.
 - `src/weave.ts` draws the swatches and repeating pattern textures procedurally.
 - `src/index.html` and `src/app.css` provide the layout. Use the built HTML for viewing.
-- `build.mjs` inlines the models, fonts and bundled script. Third-party licence notices are included in the generated HTML.
+- `src/studio.ts` prepares the HDR environment and switches lighting between the fitting and the hanging fabric. `src/closeups.ts` renders the detail buttons from the live materials using the same WebGL context.
+- `build.mjs` inlines the models, both WebP backdrops, fonts and bundled script. Third-party licence notices are included in the generated HTML.
+- Run `node tools/atelier.cjs` after building to test both finishes, backdrop colour isolation, close-up updates and full-turn clearance. Use `node tools/flight-motion.cjs` for the initial turn, touch stop and fabric motion.
 - `tools/domain.test.mjs` tests units, defaults, validation and summaries. For optional end-to-end testing, install Playwright locally with `npm install --no-save --package-lock=false playwright` and use an installed Chrome browser. Run `node tools/browser.cjs` and `node tools/editor.cjs` after building. It uses synthetic data in isolated contexts and writes screenshots and a test PDF to `qa-output`.
 
 ## Release

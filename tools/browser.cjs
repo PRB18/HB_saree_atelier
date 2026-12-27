@@ -131,6 +131,9 @@ for(const mode of ['desktop','mobile','fallback']){
  }
  assert(!await page.isVisible('#static'))
  await shot(mode+'-start')
+ assert.equal(await page.getAttribute('[data-act=form]','aria-pressed'),'true')
+ assert.equal(await page.getAttribute('[data-act=spin]','aria-pressed'),'false')
+ await act('cloth')
  let base=await pixels();assert.equal(await pixels(),base)
  if(!mobile){
   await act('pause');await page.waitForTimeout(200);assert((await pixels())!==base);await act('pause')

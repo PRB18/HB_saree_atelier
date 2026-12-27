@@ -8,6 +8,7 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),assert=
   page.on('pageerror',e=>issues.push(e.message));page.on('console',m=>{if(m.type()==='error')issues.push(m.text())})
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await page.waitForSelector('.loading',{state:'hidden',timeout:24000})
+  await page.click('[data-act=cloth]')
   for(let f=0;f<4;f++){
    await page.locator('[data-key=fabric]').nth(f).click()
    await page.locator('[data-key=colour]').nth([0,4,1,6][f]).click()

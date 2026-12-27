@@ -8,6 +8,9 @@ const decoder=Object.fromEntries(['draco_wasm_wrapper.js','draco_decoder.wasm','
 ]))
 const result=await build({define:{__DRACO__:JSON.stringify(decoder)},entryPoints:['src/main.ts'],bundle:true,write:false,format:'iife',minify:true,target:'es2022',legalComments:'inline'})
 let css=read('src/app.css','utf8')
+for(const backdrop of ['velvet','ivory']){
+ css=css.replace('@'+backdrop+'@','data:image/webp;base64,'+data('assets/'+backdrop+'.webp'))
+}
 for (const [key,file] of Object.entries({sans:'-variable/dm-sans/files/dm-sans-latin-wght-normal',display:'/cormorant-garamond/files/cormorant-garamond-latin-500-normal',bold:'/cormorant-garamond/files/cormorant-garamond-latin-600-normal'})){
  css=css.replace('@'+key+'@','data:font/woff2;base64,'+data('node_modules/@fontsource'+file+'.woff2'))
 }

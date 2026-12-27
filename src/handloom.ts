@@ -50,7 +50,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    specularIntensity:.59,envMapIntensity:.81,dithering:true})
   const plaster=role==='plaster'
   if(plaster){
-   mat.color.set('#e6dfd4');mat.roughness=.62;mat.specularIntensity=.27
+   mat.roughness=.66;mat.specularIntensity=.42
   }else{
    mat.sheen=.32;mat.anisotropy=.31
    mat.anisotropyRotation=Math.PI/2
@@ -117,9 +117,34 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        // A soft key reflects along the raised picks on both models.
        float broad=pow(max(0.,dot(normal,source)),8.);
        outgoingLight+=metalDye*wire*(.105+.26*broad+spark*(.22+1.25*fleck))*(1.-.76*reverseFace);
+       #ifdef HB_SAREE
+        // Keep the metal legible on ivory. Darken the off-axis return,
+        // preserving the bright specular flash as a fold turns to the key.
+        float gilded=wire*finish.x;
+        outgoingLight*=mix(1.,.63+.30*broad+.38*fleck,gilded);
+        outgoingLight+=metalDye*gilded*spark*fleck*.65;
+       #endif
+      #endif
+      #ifdef HB_PLASTER
+       // A narrow grazing reflection picks out the fingers and neck even
+       // where black silk crosses the matte black form.
+       float contour=pow(max(0.,1.-abs(normal.z)),3.);
+       outgoingLight+=vec3(.105,.077,.051)*contour*(1.-metalness);
       #endif
       outgoingLight*=mix(.075,1.,pow(clamp(hbAO,0.,1.),1.74));
       #include <opaque_fragment>`)
+    .replace('#include <tonemapping_fragment>',`
+      #if defined(HB_FLIGHT) || defined(HB_FRINGE) || defined(HB_PLASTER)
+       #include <tonemapping_fragment>
+      #else
+       // Fit a single filmic curve to the brightest channel of dyed yarn.
+       // Independent RGB shoulders would turn saturated silks pastel.
+       float peak=max(.0001,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)));
+       float film=toneMapping(vec3(peak)).g;
+       float toe=1.-smoothstep(.0,.12,peak);
+       vec3 hue=gl_FragColor.rgb*mix(film/peak,.74,toe);
+       gl_FragColor.rgb=mix(hue,toneMapping(gl_FragColor.rgb),.06+.53*wire);
+      #endif`)
   }
   return mat
  }
@@ -167,6 +192,13 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   })
  }
  let key='',drawing='',knots='0|1'
+ function finishForm(bronze:boolean){
+  const form=materials.get('plaster')!
+  form.color.set(bronze?'#895b39':'#18191a')
+  form.metalness=bronze?.76:0
+  form.roughness=bronze?.46:.66
+  form.specularIntensity=bronze?.8:.65
+ }
  function update(d:Design,onForm:boolean){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
   const dyes=blouseDyes(d)
@@ -257,7 +289,8 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    key=next
   }
  }
- return {update,motion,hanging,fittedSheet,dispose(){
+ finishForm(false)
+ return {update,finishForm,motion,hanging,fittedSheet,dispose(){
   for(const map of maps)map.dispose()
   for(const t of [grain,uniforms.endpiece.value,uniforms.jacquard.value,uniforms.selvedge.value])t?.dispose()
   for(const m of materials.values())m.dispose()

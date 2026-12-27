@@ -16,7 +16,7 @@ const W=1536,H=780
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await page.waitForSelector('.loading',{state:'hidden',timeout:25000})
   const act=name=>page.click('[data-act='+name+']',{timeout:5500})
-  await act('full')
+  await act('cloth');await act('full')
   const items=[]
   const settle=()=>page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))))
   const pose=async(name,label,longitude=0,elevation=0,zoom=0)=>{

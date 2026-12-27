@@ -4,6 +4,7 @@ import {placeForm} from './drape'
 import {type Brief} from './domain'
 import {handloom} from './handloom'
 import {studio,footprint} from './studio'
+import {closeups,renderCloseups,type Closeup} from './closeups'
 const clamp=T.MathUtils.clamp
 declare const __DRACO__:Record<string,string>
 async function fromBlender(id:string){
@@ -13,7 +14,6 @@ async function fromBlender(id:string){
  return (await loadModel(ab,{files:__DRACO__})).scene
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const mobile=matchMedia('(max-width:900px), (pointer:coarse) and (orientation:landscape) and (max-height:500px)')
 const fittingPitch=.065,orbitWidth=.71
 export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spin:boolean)=>void){
  const canvas=el.querySelector('canvas')!
@@ -25,7 +25,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const [air,dress]=await Promise.all([fromBlender('silk'),fromBlender('fitting')])
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.1,40)
  const stage=new T.Group();scene.add(stage);stage.add(air,dress)
- const disposeStudio=studio(scene,renderer)
+ const lighting=studio(scene,renderer)
  const radius=placeForm(dress)
  const textile=handloom(air,dress,renderer.capabilities.getMaxAnisotropy())
  const floor=footprint(textile.fittedSheet)
@@ -36,6 +36,13 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const detailButton=document.querySelector<HTMLButtonElement>('[data-act=detail]')!
  const hint=document.querySelector<HTMLElement>('#dragHint')!
  const presets=document.querySelector<HTMLSelectElement>('#preset')!
+ const gallery=document.querySelector<HTMLElement>('#closeups')!
+ const buttons=Array.from(gallery.querySelectorAll('button'))
+ let firstView=true,proofKey='',proofsNeeded=false,proofTimer=0
+ function scheduleProofs(){
+  clearTimeout(proofTimer)
+  proofTimer=window.setTimeout(()=>{proofsNeeded=true;invalidate()},100)
+ }
  let targetZoom=1,orbitX=0,orbitY=0
  function panning(){return detail||Math.round(targetZoom*100)>100}
  function controls(){
@@ -51,19 +58,20 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    presets.value=view
    if(detail){
     spin=false;theta=0;tilt=0
-    if(view==='pallu'){
-      theta=fit?Math.PI+.035:0;zoom=fit?1.51:clamp(3.72/ratio,1.3,4.1)
-      panX=fit?-.162:-2.15;panY=fit?-.34:-.04
+    if(fit){
+      const target=closeups[view as Closeup]??closeups.detail
+      theta=target.yaw;zoom=target.zoom;panX=target.x;panY=target.y
+    }else if(view==='pallu'){
+      zoom=clamp(3.72/ratio,1.3,4.1)
+      panX=-2.15;panY=-.04
     }else if(view==='corner'&&!fit){
       // Keep the knot line and both adjoining rails inside the crop.
       zoom=clamp(15.3/ratio,6.3,11.2)
       panX=-2.335;panY=.405
     }else if(view==='border'){
-      zoom=fit?6.05:7.6
-      panX=fit?-.098:.09;panY=fit?-.439*radius:-.42
+      zoom=7.6;panX=.09;panY=-.42
     }else{
-      zoom=fit?8.55:10.4
-      panX=fit?-.052:.39;panY=fit?.349*radius:-.072
+      zoom=10.4;panX=.39;panY=-.072
     }
    }else{zoom=1;if(view==='full'){theta=tilt=0}}
    targetZoom=zoom
@@ -72,6 +80,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
      glide.pitch-=tilt;glide.x-=panX;glide.y-=panY
    }
    detailButton.setAttribute('aria-pressed',String(detail))
+   buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.closeup===view)))
    detailButton.querySelector('span')!.textContent=detail?'Full view':'Detail'
    controls()
  }
@@ -79,6 +88,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  if(autoWind)textile.hanging.lift()
  let ratio=1
  const shadow=el.querySelector<HTMLElement>('.shadow')!
+ const studioBox=el.parentElement!
  function verticalOffset(){return el.clientHeight<550&&fit&&!detail ? .007 : 0}
  function project(progress=performance.now()){
    const compact=el.clientHeight<550
@@ -96,29 +106,44 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    const open=detail&&!glide?Math.max(2.22,6.04/ratio):Math.max(compact?2.48:2.22,across/ratio,vertical)
    // The posed figure (including the tilted train) projects at ~1.007
    // times its height. Retain lateral clearance through a full orbit.
-   // At steep mobile tilts, the train can project below the feet. Bound
+   // At steep tilts, the train can project below the feet. Bound
    // its complete orbit so turning in place never changes the scale.
    const angle=pitch+fittingPitch
-   const tilted=fit&&mobile.matches ? 1.03*(Math.cos(angle)+orbitWidth*Math.abs(Math.sin(angle))) : 0
+   const tilted=fit ? 1.03*(Math.cos(angle)+orbitWidth*Math.abs(Math.sin(angle))) : 0
    const span=(fit?Math.max(radius*1.119,radius*orbitWidth/ratio,radius*tilted):open)/mag
    const offset=verticalOffset()
    camera.position.x=panX+(glide?.x??0)*remain
    camera.position.y=panY+(glide?.y??0)*remain-offset*span
    camera.top=span/2;camera.bottom=-span/2;camera.right=span*ratio/2;camera.left=-camera.right;camera.updateProjectionMatrix()
    shadow.style.left=50-100*panX/(span*ratio)+'%'
-   shadow.style.top=(fit?49.2+offset*100+50*radius/span:50+108/span)+100*panY/span+'%'
-   shadow.style.transform='translateX(-50%) scale('+zoom+')'
-   shadow.style.opacity=zoom>1.17?'0':fit?'.63':'.38'
-   el.parentElement!.classList.toggle('zoomed',zoom>1.17)
+   shadow.style.top=(fit?50+offset*100+50*radius/span*Math.cos(angle):50+108/span)+100*panY/span+'%'
+   shadow.style.transform=(fit?'translate(-50%,-50%)':'translateX(-50%)')+' scale('+zoom+')'
+   shadow.style.opacity=zoom>1.17?'0':fit?'.97':'.38'
+   studioBox.classList.toggle('zoomed',zoom>1.17)
    dirty=true
  }
  function resize(){
   const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return
-  ratio=w/h;renderer.setPixelRatio(Math.min(devicePixelRatio,w<700?1.55:1.75,Math.sqrt(1650000/(w*h))));renderer.setSize(w,h,false);project();invalidate()
+  ratio=w/h
+  if(fit){
+   // The light pool is centred at 86% of the backdrop. Account for
+   // toolbar insets and width-limited portrait views independently.
+   const height=Math.min(h/1.119,w/orbitWidth)
+   const hem=el.offsetTop+(h+height)/2
+   studioBox.style.setProperty('--plate',100*hem/(.86*studioBox.clientHeight)+'%')
+   shadow.style.width=height*.61+'px'
+  }else shadow.style.width=''
+  renderer.setPixelRatio(Math.min(devicePixelRatio,w<700?2:1.75,Math.sqrt(1650000/(w*h))))
+  renderer.setSize(w,h,false);project();invalidate()
  }
  function draw(){
   if(!glide){stage.rotation.y=theta;stage.rotation.x=tilt}
   stage.rotation.x+=fit?fittingPitch:0
+  if(fit&&proofsNeeded){
+   floor.visible=false
+   renderCloseups(renderer,scene,stage,fittingPitch,buttons)
+   proofsNeeded=false
+  }
   floor.visible=fit&&stage.rotation.x>.01
   renderer.render(scene,camera);dirty=false
  }
@@ -137,7 +162,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     theta+=orbitX*follow;tilt+=orbitY*follow;if(fit)tilt=clamp(tilt,-.54,.58)
     orbitX*=1-follow;orbitY*=1-follow;dirty=true
   }
-  if(spin){theta+=dt*.46;dirty=true}
+  if(spin){theta+=dt*(fit?.105:.46);dirty=true}
   const dx=theta-oldX,dy=tilt-oldY
   if(autoWind){
    if(fit)textile.motion.advance(dt,dx,dy,true)
@@ -147,7 +172,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    }
    dirty=true
   }
-  if(glide||(!fit&&(dx||dy))||(fit&&mobile.matches&&dy))project(now)
+  if(glide||(!fit&&dx)||dy)project(now)
   if(dirty)draw()
   if(glide||orbitX||orbitY||targetZoom!==zoom||spin||autoWind)invalidate()
   else last=0
@@ -155,15 +180,29 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  function invalidate(){dirty=true;if(!frame&&!disposing&&active&&!document.hidden)frame=requestAnimationFrame(loop)}
  function update(b:Brief,mannequin:boolean){
    textile.update(b.design,mannequin)
-   if(fit!==mannequin){
+   const changed=fit!==mannequin
+   if(changed){
     if(!fit)fabricSpin=spin
-    fit=mannequin;theta=0;tilt=0;spin=!fit&&fabricSpin
+    fit=mannequin;theta=0;tilt=0;spin=fit?firstView&&!reduced.matches:fabricSpin
+    lighting.setFitted(fit)
     presets.querySelector<HTMLOptionElement>('[value=corner]')!.hidden=fit
     textile.motion.rest();textile.hanging.rest();focusDetail(false)
    }
-   el.parentElement!.classList.toggle('fitted',fit)
+   firstView=false
+   gallery.hidden=!fit
+   if(fit){
+    const key=JSON.stringify(b.design)
+    if(key!==proofKey){proofKey=key;scheduleProofs()}
+   }
+   studioBox.classList.toggle('fitted',fit)
    dress.visible=fit;air.visible=!fit
-   shadow.classList.toggle('small',fit);project();invalidate()
+   shadow.classList.toggle('small',fit)
+   if(changed){
+    const guide=hint.parentElement!
+    if(fit)document.querySelector('#appearance')!.append(guide)
+    else document.querySelector('.dock')!.before(guide)
+    resize()
+   }else{project();invalidate()}
  }
  function action(kind:string){
    const beforeYaw=theta,beforeTilt=tilt
@@ -197,6 +236,19 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    project()
  }
  const abort=new AbortController();const opts={signal:abort.signal}
+ for(const button of buttons)button.addEventListener('click',()=>{
+  const name=button.dataset.closeup!
+  const enter=presets.value!==name
+  focusDetail(enter,enter?name:'full',true);project();invalidate()
+ },opts)
+ // Stop the turn even when the first touch is a swatch or a studio control.
+ function interrupt(e:Event){
+  if(!fit||!spin||(e.target instanceof Element&&e.target.closest('[data-act=spin]')))return
+  if(e instanceof KeyboardEvent&&e.target===canvas&&e.key===' ')return
+  spin=false;controls()
+ }
+ document.addEventListener('pointerdown',interrupt,opts)
+ document.addEventListener('keydown',interrupt,opts)
  presets.addEventListener('change',()=>{focusDetail(presets.value!=='full',presets.value,true);project();invalidate()},opts)
  // Scale about the old cursor or pinch midpoint, then follow its movement.
  // The orthographic camera uses one world-units-per-pixel scale for both axes.
@@ -264,10 +316,14 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  function dispose(){
   disposing=true;abort.abort();cancelAnimationFrame(frame);io.disconnect();ro.disconnect()
   stage.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
-  floor.material.map?.dispose();floor.material.dispose();textile.dispose();disposeStudio()
+  clearTimeout(proofTimer)
+  floor.material.map?.dispose();floor.material.dispose();textile.dispose();lighting.dispose()
   renderer.dispose()
  }
- return {update,action,dispose,stats:()=>renderer.info.render,shot:()=>{
+ function finishForm(bronze:boolean){
+  textile.finishForm(bronze);scheduleProofs();invalidate()
+ }
+ return {update,action,finishForm,dispose,stats:()=>renderer.info.render,shot:()=>{
    glide=undefined
    const prev=[theta,tilt,zoom]
    try{

@@ -26,10 +26,24 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
  const pmrem=new T.PMREMGenerator(renderer)
  const env=pmrem.fromEquirectangular(hdr)
  scene.environment=env.texture;pmrem.dispose();hdr.dispose()
- for(const [x,y,z,power] of [[-4.7,3.5,3.8,1.42],[3.5,2.1,-3.4,1.02],[2,1,4,.14]]){
-  const light=new T.DirectionalLight(0xffffff,power);light.position.set(x,y,z);scene.add(light)
+ const lights=[new T.DirectionalLight(),new T.DirectionalLight(),new T.DirectionalLight()]
+ scene.add(...lights)
+ function setFitted(fitted:boolean){
+  // The open fabric has its own softbox response in the warp shader.
+  // Keep the measuring light neutral, with warmth at the edges on form.
+  renderer.toneMapping=fitted?T.ACESFilmicToneMapping:T.NeutralToneMapping
+  renderer.toneMappingExposure=fitted?.88:1
+  scene.environmentIntensity=fitted?.58:1
+  const rig=fitted?
+   [[-5,3.7,3.2,2.06,0xffefdd],[3.6,2,-3,2.4,0xffe4ba],[1,1.5,4,.27,0xe2efff]]:
+   [[-4.7,3.5,3.8,1.42,0xffffff],[3.5,2.1,-3.4,1.02,0xffffff],[2,1,4,.14,0xffffff]]
+  rig.forEach(([x,y,z,power,tint],i)=>{
+   const light=lights[i]
+   light.position.set(x,y,z);light.intensity=power;light.color.setHex(tint)
+  })
  }
- return ()=>{scene.environment=null;env.dispose()}
+ setFitted(false)
+ return {setFitted,dispose(){scene.environment=null;env.dispose()}}
 }
 
 // A density print of the actual hem and train. The floor plane rotates

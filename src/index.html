@@ -11,7 +11,27 @@
   <div id="view"><div class="shadow"></div><canvas id="scene" aria-label="Interactive saree. Scroll or pinch to zoom. Drag up and down to move, sideways to rotate, or in any direction to pan when zoomed in. Use plus and minus to zoom, arrow keys to rotate or pan, and Home to reset." tabindex="0"></canvas><div id="static" hidden></div></div>
   <div id="viewtop"><span class="tag" data-icon="cube">3D preview</span><div class="mode" hidden role="group" aria-label="Preview mode"><button data-act="cloth">Fabric</button><button data-act="form">On form</button></div><div><div class="lens"><button data-act="detail" aria-pressed="false" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg><span>Detail</span></button><label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label></div><button data-act="pause" class="icon" aria-label="Pause fabric motion"></button><button data-act="full" class="icon" data-icon="expand" aria-label="Expand preview"></button></div></div>
   <div class="loading" role="status">Preparing silk…</div>
+  <div id="closeups" role="group" aria-label="Textile details" hidden>
+   <button data-closeup="border" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Zari border</button>
+   <button data-closeup="detail" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Weave</button>
+   <button data-closeup="pallu" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Pallu</button>
+  </div>
   <div class="controls">
+   <div class="setting">
+    <button id="setting" aria-expanded="false" aria-controls="appearance" aria-label="Studio backdrop and mannequin"><i></i>Studio<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+    <div id="appearance" hidden>
+     <div role="group" aria-label="Backdrop">
+      <strong>Backdrop</strong>
+      <button data-act="velvet" aria-pressed="true"><i></i>Green velvet</button>
+      <button data-act="ivory" aria-pressed="false"><i></i>Ivory</button>
+     </div>
+     <div role="group" aria-label="Mannequin finish">
+      <strong>Mannequin</strong>
+      <button data-act="black" aria-pressed="true"><i></i>Matte black</button>
+      <button data-act="bronze" aria-pressed="false"><i></i>Antique bronze</button>
+     </div>
+    </div>
+   </div>
    <span class="hint"><span id="dragHint">↔ Rotate · ↕ Move</span><span class="wheelHint">Scroll to zoom</span><span class="touchHint">Pinch to zoom</span></span>
    <div class="dock">
     <output id="zoom" aria-label="Zoom" aria-live="off">100%</output>
