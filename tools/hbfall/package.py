@@ -1,5 +1,5 @@
 """Pack the editable static asset and a neutral, binary glTF 2.0 model."""
-import bpy,os,json,struct,numpy as np
+import bpy,os,json,sys,numpy as np
 from pathlib import Path
 from mathutils.bvhtree import BVHTree
 root=Path(os.environ['FIG'])
@@ -61,10 +61,11 @@ scene.camera.data.lens=50
 scene.camera.data.sensor_fit='VERTICAL'
 scene.camera.data.sensor_height=24.
 from mathutils import Vector
-c=Vector((.065,.03,.875))
+c=Vector((.151,.058,.858))
 scene.camera.location=c+Vector((1.12,-4.04,.31))
 scene.camera.rotation_euler=(c-scene.camera.location).to_track_quat('-Z','Y').to_euler()
 scene.render.resolution_x=1100
+scene.objects['Saree']['loom_repeat_50mm']=[110,44]
 scene.render.resolution_y=1780
 scene.render.resolution_percentage=100
 scene.cycles.samples=64
@@ -118,7 +119,7 @@ for obj in obs:
     if obj.name=='Saree':
         assert len(triangles)==57408
         uv=np.array([u.uv[:] for u in data.uv_layers[0].data]).reshape(-1,3,2)
-        flat=(uv[:,1:]-uv[:,:1])*[5.5,1.15]
+        flat=(uv[:,1:]-uv[:,:1])*[5.5,2.2]
         xyz=pts[triangles]
         jac=np.linalg.solve(flat,xyz[:,1:]-xyz[:,:1])
         stretch=np.linalg.svd(jac,compute_uv=False)
@@ -126,20 +127,35 @@ for obj in obs:
         print('Minor scale min, p5, median',np.percentile(stretch[:,1],[0,5,50]))
         det=np.linalg.det(uv[:,1:]-uv[:,:1])
         print('uv0 area, inverted, floor',det.sum()/2,(det<=0).sum(),pts[:,2].min())
-        assert np.all(det>0) and abs(det.sum()*.5-1)<1.e-5 and abs(pts[:,2].min())<.00001
-        # Adjacent faces may have split vertex indices at glTF material seams.
-        lut=np.zeros((len(pts),2))
-        lut[triangles.ravel()]=uv.reshape(-1,2)
-        _,weld=np.unique(np.rint(lut*[368,78]),axis=0,return_inverse=True)
+        assert np.all(det>0) and abs(pts[:,2].min())<.00001
+        # UV islands must not affect welding. Match unique spatial vertices
+        # to the original unduplicated grid at submicron Draco precision.
+        from mathutils.kdtree import KDTree
+        source=np.load(root/'cut.npz')['p'].reshape(-1,3)
+        kd=KDTree(len(source))
+        for k,v in enumerate(source):kd.insert(v,k)
+        kd.balance()
+        matches=[kd.find(pt) for pt in pts]
+        assert max(hit[2] for hit in matches)<2e-6
+        weld=np.array([hit[1] for hit in matches])
         print('Welded',len(np.unique(weld)),flush=True)
         faces=weld[triangles]
+        base=(faces//79).min(1)*79+(faces%79).min(1)
+        linear=(base//79)*78+base%79
+        corner=np.array([0,1,3,2])[((faces-base[:,None])//79)*2+(faces-base[:,None])%79]
+        target=np.load(root/'loom.npy').reshape(-1,4,2)[linear[:,None],corner]
+        print('Export UV error',np.abs(target-uv).max())
+        assert np.abs(target-uv).max()<2e-6
         tree=trees[obj.name]
         crossing=[(i,j) for i,j in tree.overlap(tree) if i<j and not set(faces[i])&set(faces[j])]
         print('Self intersections',len(crossing),crossing[:4])
         assert len(np.unique(weld))==369*79 and not crossing
-assert total<150000
+assert total==138617
 for name,b in trees.items():
     if name!='Saree':
         print('Cloth vs',name,len(b.overlap(trees['Saree'])))
         assert not b.overlap(trees['Saree'])
+sys.path.insert(0,str(Path(__file__).parent))
+from exposure import measure
+measure(obs,'decoded.npz')
 print('Total',total,'size',dest.stat().st_size,'meshes',len(obs),flush=True)

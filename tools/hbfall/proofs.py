@@ -35,7 +35,7 @@ def style(mode):
         if mode=='check' and name in silks:
             tiles=new('VectorMath')
             tiles.operation='MULTIPLY'
-            tiles.inputs[1].default_value=(110.,23.,1.)
+            tiles.inputs[1].default_value=(110.,44.,1.)
             link(uv.outputs[0],tiles.inputs[0])
             checker=new('TexChecker')
             checker.inputs['Scale'].default_value=1.
@@ -108,6 +108,8 @@ def style(mode):
         inputs['Specular IOR Level'].default_value=.22 if dark else .43
 for mode in os.environ.get('MODES','clay check noir ivory').split():
     style(mode)
-    views={'clay':[0,45,90,-90,180],'check':[0,180],'noir':[30,180],'ivory':[30,180]}
+    views={'clay':[0,45,90,-90,180],'check':[0,180],'noir':[0,45,90,-90,180],'ivory':[30,180]}
+    if mode=='noir':shot('noirDetail',40)
     for angle in views[mode]:
-        shot(mode+str(angle),angle)
+        if not os.getenv('VIEWS') or str(angle) in os.getenv('VIEWS').split():
+            shot(mode+str(angle),angle)

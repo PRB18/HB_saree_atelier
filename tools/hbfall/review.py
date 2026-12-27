@@ -35,6 +35,14 @@ def shot(label,deg):
     a=math.radians(deg)
     focus=Vector((.151,.058,.858))
     cam.location=focus+Vector((4.23*math.sin(a),-4.23*math.cos(a),.366))
+    if label.endswith('Detail'):
+        focus=Vector((.114,-.025,1.572))
+        cam.location=focus+Vector((.574,-.632,.287))
+        sc.render.resolution_x=round(size*.98)
+        sc.render.resolution_y=round(size*.77)
+    else:
+        sc.render.resolution_x=round(size*.60)
+        sc.render.resolution_y=size
     cam.rotation_euler=(focus-cam.location).to_track_quat('-Z','Y').to_euler()
     sc.render.filepath=str(root/(label+'.png'))
     bpy.ops.render.render(write_still=True)

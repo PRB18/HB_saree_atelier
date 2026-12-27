@@ -1,5 +1,5 @@
 """Lay out the unmodified 50 mm Cycles frames at native resolution."""
-import os
+import os,shutil
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -28,8 +28,8 @@ def board(name,panels):
             cursor+=step+gap
     sheet.save(dest/(name+'.png'))
     print(name,sheet.size)
-board('Nivi-Clay',[('clay0','FRONT'),('clay45','45°'),('clay90','LEFT'),
-                   ('clay-90','RIGHT'),('clay180','BACK')])
+board('Nivi-Black-Maroon',[('noir0','FRONT'),('noir45','45°'),('noir90','LEFT'),
+                           ('noir-90','RIGHT'),('noir180','BACK')])
 board('Nivi-UV',[('check0','FRONT   /   50 mm'),('check180','BACK   /   50 mm')])
-board('Nivi-Silk',[('noir30','BLACK & MAROON   /   ¾ VIEW'),('noir180','BLACK & MAROON   /   BACK'),
-                   ('ivory30','IVORY & GOLD   /   ¾ VIEW'),('ivory180','IVORY & GOLD   /   BACK')])
+board('Nivi-Ivory-Gold',[('ivory30','IVORY & GOLD   /   ¾ VIEW'),('ivory180','IVORY & GOLD   /   BACK')])
+shutil.copyfile(root/'noirDetail.png',dest/'Nivi-Shoulder.png')
