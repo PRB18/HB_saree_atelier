@@ -1,6 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {DRACOLoader} from 'three/examples/jsm/loaders/DRACOLoader.js'
+import {loadModel} from './model-loader'
 import {placeForm} from './drape'
 import {type Brief} from './domain'
 import {handloom} from './handloom'
@@ -11,11 +10,7 @@ async function fromBlender(id:string){
  const packed=document.getElementById(id)!.textContent!.trim()
  const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0))
  const ab=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- const loader=new GLTFLoader()
- const manager=new T.LoadingManager().setURLModifier(url=>__DRACO__[url]??url)
- const decoder=new DRACOLoader(manager).setWorkerLimit(2)
- try{return (await loader.setDRACOLoader(decoder).parseAsync(ab,'')).scene}
- finally{decoder.dispose()}
+ return (await loadModel(ab,{files:__DRACO__})).scene
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spin:boolean)=>void){

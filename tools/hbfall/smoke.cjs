@@ -5,6 +5,9 @@ const http = require('node:http');
 const { chromium } = require('playwright');
 const base = path.resolve(__dirname, '../..');
 const three = path.resolve(process.env.THREE_ROOT || path.join(base, 'node_modules/three'));
+const {transformSync}=require(path.resolve(three,'../esbuild'));
+const clientLoader=transformSync(fs.readFileSync(path.join(base,'src/model-loader.ts'),'utf8'),
+  {loader:'ts',format:'esm',target:'es2022'}).code;
 const pageSource = `<!doctype html><script type="importmap">
 {"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}
 </script><style>
@@ -23,13 +26,17 @@ i{height:18px;width:18px;border:1px solid #0001;border-radius:50%;display:inline
 footer{height:55px;font-size:14px;letter-spacing:.2px}
 footer span:last-child{margin-left:auto}
 </style><body><header><strong>Nivi.glb</strong><span>Material preview</span>
-<div><button>Plain</button><button>Woven</button><button>Compare</button></div></header>
+<div><button>Plain</button><button>Woven</button><button>Compare</button><button>Elbows</button><button>Left shoulder</button></div></header>
 <main></main><section></section><footer></footer></body>`;
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost').pathname;
   if (url === '/') {
     res.writeHead(200, {'Content-Type':'text/html'});
     return res.end(pageSource);
+  }
+  if(url==='/model-loader.js'){
+    res.writeHead(200,{'Content-Type':'text/javascript'});
+    return res.end(clientLoader);
   }
   const file = url === '/Nivi.glb' ? path.join(base, 'studies/hbfall/Nivi.glb')
     : url === '/live.png' && process.env.FIG ? path.join(process.env.FIG,'live.png')
@@ -46,12 +53,17 @@ const server = http.createServer((req, res) => {
 
 async function verify() {
   const T = await import('three');
-  const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js');
-  const {DRACOLoader} = await import('three/addons/loaders/DRACOLoader.js');
-  const {RoomEnvironment} = await import('three/addons/environments/RoomEnvironment.js');
-  const decoder = new DRACOLoader().setDecoderPath('/three/examples/jsm/libs/draco/gltf/');
-  const loader = new GLTFLoader().setDRACOLoader(decoder);
-  const model = (await loader.loadAsync('/Nivi.glb')).scene;
+  const {loadModel}=await import('/model-loader.js');
+  const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
+  const result=await loadModel('/Nivi.glb',{path:'/three/examples/jsm/libs/draco/gltf/'});
+  const g=result.parser.json;
+  if(!g.extensionsRequired.includes('KHR_draco_mesh_compression') ||
+     !g.extensionsRequired.includes('EXT_texture_webp') ||
+     !g.meshes.every(m=>m.primitives.every(p=>p.extensions.KHR_draco_mesh_compression)) ||
+     !g.textures.every(t=>t.extensions.EXT_texture_webp && t.source===undefined) ||
+     !g.images.every(im=>im.mimeType==='image/webp')) throw Error('Expected the compressed GLB');
+  const model=result.scene;
+  document.querySelector('header span').textContent='Draco  /  WebP';
   const slots = {};
   let triangles = 0;
   model.traverse(m => {
@@ -62,6 +74,9 @@ async function verify() {
     if (mat.color.getHex() !== 0xffffff || mat.map || mat.aoMap?.channel !== 1) throw Error(mat.name);
     if (mat.name.startsWith('saree_') && (!mat.sheen || !mat.normalMap || mat.side !== T.DoubleSide))
       throw Error('Silk material missing ' + mat.name);
+    if(mat.aoMap.image.width!==2048 || mat.aoMap.image.height!==2048 ||
+       (mat.normalMap && (mat.normalMap.image.width!==2048 || mat.normalMap.image.height!==2048)))
+      throw Error('Invalid WebP maps');
     (slots[mat.name] ||= new Set()).add(mat);
   });
   const expected = ['mannequin_body','blouse_body','blouse_trim','saree_body','saree_border','saree_pallu'];
@@ -196,10 +211,12 @@ async function verify() {
   function draw(mode){
     labels.replaceChildren();
     buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(mode===n)));
-    for(let n=0;n<3;n++){
-      const palette=swatches[n];
+    const count=mode===4 ? 1 : mode===3 ? 2 : 3;
+    const pane=3*w/count;
+    for(let n=0;n<count;n++){
+      const palette=swatches[mode>=3 ? 0 : n];
       paint(palette,null);
-      if(mode>0){
+      if(mode===1 || mode===2){
         for(const slot of expected.slice(3))for(const m of slots[slot]){
           if(n===2 && mode===2)m.map=pattern;
           else if(n===1 || mode===1)m.map=brocade;
@@ -212,16 +229,27 @@ async function verify() {
         dot.style.background='#'+tint.toString(16).padStart(6,'0');div.append(dot);
       }
       const tag=document.createElement('b');
-      tag.textContent=n===2 && mode!==2 ? 'Neutral' : descriptions[n];
+      tag.textContent=mode===4?'Left shoulder':mode===3?['Right elbow','Left elbow'][n]:
+        n===2 && mode!==2 ? 'Neutral' : descriptions[n];
       div.append(tag);
       labels.append(div);
       const a=[.39,Math.PI,0][n];
-      camera.aspect=w/h;
+      camera.aspect=pane/h;
       camera.updateProjectionMatrix();
       camera.position.set(.147+4.18*Math.sin(a),1.253,-.054+4.18*Math.cos(a));
       camera.lookAt(.147,.855,-.054);
-      renderer.setViewport(n*w,0,w,h);
-      renderer.setScissor(n*w,0,w,h);
+      if(mode===3){
+        const center=n===0 ? new T.Vector3(-.219,1.311,.034) : new T.Vector3(.221,1.346,.118);
+        const offset=n===0 ? new T.Vector3(-.355,.035,.584) : new T.Vector3(.422,.095,.526);
+        camera.position.copy(center).add(offset);
+        camera.lookAt(center);
+      }else if(mode===4){
+        const center=new T.Vector3(.147,1.611,.036);
+        camera.position.copy(center).add(new T.Vector3(.416,.164,.496));
+        camera.lookAt(center);
+      }
+      renderer.setViewport(n*pane,0,pane,h);
+      renderer.setScissor(n*pane,0,pane,h);
       renderer.render(scene,camera);
     }
     if(gl.getError()!==gl.NO_ERROR) throw Error('Comparison rendering failed');
@@ -232,7 +260,7 @@ async function verify() {
   floor.geometry.dispose();floor.material.dispose();cloth.dispose();brocade.dispose();
   model.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
   for(const list of Object.values(slots))for(const m of list)m.dispose();
-  pattern.dispose(); room.dispose(); hdri.dispose(); pm.dispose(); decoder.dispose(); renderer.dispose();
+  pattern.dispose(); room.dispose(); hdri.dispose(); pm.dispose(); renderer.dispose();
   };
   return {triangles,responses,changedPixels:results};
 }
@@ -249,7 +277,11 @@ async function verify() {
     await page.getByRole('button',{name:'Woven'}).click();
     await page.getByRole('button',{name:'Compare'}).click();
     await page.locator('button[aria-pressed=true]',{hasText:'Compare'}).waitFor();
-    await page.screenshot({path:path.join(base,'studies/hbfall/Nivi-WebGL.png')});
+    for(const [name,file] of [['Compare','WebGL'],['Elbows','Elbows'],['Left shoulder','Left-Shoulder']]){
+      if(name!=='Compare')await page.getByRole('button',{name}).click();
+      await page.locator('button[aria-pressed=true]',{hasText:name}).waitFor();
+      await page.screenshot({path:path.join(base,'studies/hbfall/Nivi-'+file+'.png')});
+    }
     await page.evaluate(()=>window.releasePreview());
   } finally {
     if(browser) await browser.close();

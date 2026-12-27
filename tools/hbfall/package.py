@@ -1,5 +1,5 @@
 """Pack the editable static asset and a neutral, binary glTF 2.0 model."""
-import bpy,os,json,sys,numpy as np
+import bpy,os,json,sys,subprocess,numpy as np
 from pathlib import Path
 from mathutils.bvhtree import BVHTree
 root=Path(os.environ['FIG'])
@@ -85,17 +85,27 @@ for collection in (bpy.data.materials,bpy.data.images):
         if item.users==0:collection.remove(item)
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Nivi.blend'),compress=True)
 dest=out/'Nivi.glb'
-bpy.ops.export_scene.gltf(filepath=str(dest),export_format='GLB',use_selection=True,
+backup=out/'Nivi-uncompressed.glb'
+intermediate=root/'geometry.glb'
+settings=dict(export_format='GLB',use_selection=True,
     export_texcoords=True,export_normals=True,export_yup=True,export_animations=False,
     export_extras=True,export_cameras=False,export_lights=False,export_image_format='AUTO',
-    export_draco_mesh_compression_enable=True,export_draco_mesh_compression_level=7,
+    export_draco_mesh_compression_level=10,
     export_draco_position_quantization=21,export_draco_texcoord_quantization=20,
     export_draco_normal_quantization=14)
+for path,draco in [(backup,False),(intermediate,True)]:
+    result=bpy.ops.export_scene.gltf(filepath=str(path),export_draco_mesh_compression_enable=draco,**settings)
+    assert 'FINISHED' in result
+    print('Geometry export',path.name,path.stat().st_size,flush=True)
+subprocess.run([os.getenv('PYTHON_BIN','python'),'-I',str(Path(__file__).with_name('webp.py')),
+                str(intermediate),str(dest)],check=True)
 raw=dest.read_bytes()
 n=int.from_bytes(raw[12:16],'little')
 spec=json.loads(raw[20:20+n])
 print('images',spec.get('images'),flush=True)
 print('extensions',spec.get('extensionsUsed'),flush=True)
+assert {'KHR_draco_mesh_compression','EXT_texture_webp'}<=set(spec['extensionsRequired'])
+assert all(im['mimeType']=='image/webp' for im in spec['images'])
 for m in spec['materials']:
     print(m['name'],m.get('doubleSided'),m.get('occlusionTexture'),m.get('normalTexture'),m.get('extensions'),flush=True)
     assert m['pbrMetallicRoughness'].get('baseColorFactor',[1]*4)==[1]*4
