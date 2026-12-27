@@ -1,6 +1,8 @@
 import {LoadingManager} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
+import {finishNivi} from './nivi'
+export {setWovenMotif} from './nivi'
 
 type DecoderSource = {path: string} | {files: Record<string,string>}
 
@@ -14,9 +16,11 @@ export async function loadModel(source: string | ArrayBuffer, decoder: DecoderSo
 
   const loader = new GLTFLoader().setDRACOLoader(draco)
   try {
-    return await (typeof source === 'string'
+    const gltf = await (typeof source === 'string'
       ? loader.loadAsync(source)
       : loader.parseAsync(source, ''))
+    finishNivi(gltf.scene)
+    return gltf
   } finally {
     draco.dispose()
   }

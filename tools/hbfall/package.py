@@ -13,8 +13,14 @@ def load(name):
     im.colorspace_settings.name='Non-Color'
     im.pack()
     return im
-ao=load('AO.png')
+ao=load('CleanAO.png')
+ao.name='AO.png'
 relief=load('Relief.png')
+# Preserve the existing controls. The back darts are self-coloured.
+for obj in scene.objects:
+    if obj.name.startswith('Back panel seam'):
+        obj.data.materials[0]=bpy.data.materials['blouse_body']
+scene.objects['Saree']['finish']='nivi-silk'
 group=bpy.data.node_groups.new('glTF Material Output','ShaderNodeTree')
 group.interface.new_socket(name='Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')
 group.nodes.new('NodeGroupInput')
@@ -34,7 +40,12 @@ for mat in mats:
     # The glTF exporter writes tint independently of the Blender weight.
     # Scale the neutral retroreflection so dark swatches stay dark.
     if mat.name!='mannequin_body':
-        bs.inputs['Sheen Tint'].default_value=(.16,.16,.16,1.)
+        trim=mat.name in ('saree_border','saree_pallu','blouse_trim')
+        bs.inputs['Roughness'].default_value=.63 if trim else .76
+        bs.inputs['Metallic'].default_value=.34 if trim else 0.
+        bs.inputs['Sheen Weight'].default_value=.18 if trim else .23
+        bs.inputs['Sheen Roughness'].default_value=.78
+        bs.inputs['Sheen Tint'].default_value=(.115,.103,.094,1.)
     def tex(im,channel,y):
         src=tree.nodes.new('ShaderNodeUVMap')
         src.uv_map=channel
@@ -52,7 +63,7 @@ for mat in mats:
         norm=tree.nodes.new('ShaderNodeNormalMap')
         norm.uv_map='Loom'
         norm.location=(-425,-45)
-        norm.inputs['Strength'].default_value=1.07 if mat.name.startswith('saree_') else .24
+        norm.inputs['Strength'].default_value=.46 if trim else .32
         link(tex(relief,'Loom',-45),norm.inputs['Color'])
         link(norm.outputs[0],bs.inputs['Normal'])
 bpy.context.view_layer.objects.active=scene.objects['Saree']
@@ -127,7 +138,7 @@ for obj in obs:
     total+=len(triangles)
     trees[obj.name]=BVHTree.FromPolygons(pts.tolist(),triangles.tolist(),all_triangles=True)
     if obj.name=='Saree':
-        assert len(triangles)==57408
+        assert len(triangles)==57408+80*51
         uv=np.array([u.uv[:] for u in data.uv_layers[0].data]).reshape(-1,3,2)
         flat=(uv[:,1:]-uv[:,:1])*[5.5,2.2]
         xyz=pts[triangles]
@@ -141,7 +152,7 @@ for obj in obs:
         # UV islands must not affect welding. Match unique spatial vertices
         # to the original unduplicated grid at submicron Draco precision.
         from mathutils.kdtree import KDTree
-        source=np.load(root/'cut.npz')['p'].reshape(-1,3)
+        source=np.load(root/'fitted.npy').reshape(-1,3)
         kd=KDTree(len(source))
         for k,v in enumerate(source):kd.insert(v,k)
         kd.balance()
@@ -150,21 +161,31 @@ for obj in obs:
         weld=np.array([hit[1] for hit in matches])
         print('Welded',len(np.unique(weld)),flush=True)
         faces=weld[triangles]
-        base=(faces//79).min(1)*79+(faces%79).min(1)
-        linear=(base//79)*78+base%79
-        corner=np.array([0,1,3,2])[((faces-base[:,None])//79)*2+(faces-base[:,None])%79]
-        target=np.load(root/'loom.npy').reshape(-1,4,2)[linear[:,None],corner]
+        grid=np.load(root/'grid.npy')[faces]
+        u,v=grid.min(axis=1).astype(int).T
+        base=u*79+v
+        du=grid[:,:,0]-u[:,None]
+        dv=grid[:,:,1]-v[:,None]
+        weights=np.stack([(1-du)*(1-dv),(1-du)*dv,du*dv,du*(1-dv)],axis=-1)
+        target=np.einsum('ijk,ikl->ijl',weights,np.load(root/'loom.npy').reshape(-1,4,2)[u*78+v])
         print('Export UV error',np.abs(target-uv).max())
         assert np.abs(target-uv).max()<2e-6
         tree=trees[obj.name]
         crossing=[(i,j) for i,j in tree.overlap(tree) if i<j and not set(faces[i])&set(faces[j])]
         print('Self intersections',len(crossing),crossing[:4])
-        assert len(np.unique(weld))==369*79 and not crossing
-assert total==138617
+        assert len(np.unique(weld))==len(source) and not crossing
+assert total==138617+80*51
 for name,b in trees.items():
     if name!='Saree':
         print('Cloth vs',name,len(b.overlap(trees['Saree'])))
-        assert not b.overlap(trees['Saree'])
+        hits=b.overlap(trees['Saree'])
+        # The upper lip turns into the bodice. Fail any contact outside it.
+        if hits:
+            assert name.startswith('Back panel seam') or name=='Fitted high collar blouse'
+            ids=base[[j for _,j in hits]]
+            assert np.all((ids%79==0)&(ids//79>=64)&(ids//79<=194))
+            if name=='Fitted high collar blouse':
+                assert set(range(66,191))<=set(ids//79)
 sys.path.insert(0,str(Path(__file__).parent))
 from exposure import measure
 measure(obs,'decoded.npz')

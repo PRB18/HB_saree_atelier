@@ -10,26 +10,22 @@ def encode(data,name):
     assert src.size==(2048,2048)
     dst=io.BytesIO()
     if name=='Relief':
-        # No 4:2:0 chroma subsampling on tangent vectors. Quantize the
-        # signed slopes, reconstruct Z, then losslessly store those RGB bytes.
+        # The periodic thread tile compresses losslessly. Never chroma
+        # subsample or quantize tangent vectors.
         vec=np.array(src,dtype='f')-127.5
-        xy=6*np.rint(vec[:,:,:2]/6)
-        z=np.sqrt(np.maximum(0.,127.5**2-np.sum(xy*xy,axis=2)))
-        rgb=np.dstack([xy,z])+128.
-        Image.fromarray(np.clip(rgb,0,255).astype('uint8')).save(
-            dst,format='WEBP',lossless=True,quality=95,method=5)
+        src.save(dst,format='WEBP',lossless=True,quality=95,method=5)
         decoded=np.asarray(Image.open(io.BytesIO(dst.getvalue())),dtype='f')-127.5
         cos=np.sum(vec*decoded,axis=2)/(np.linalg.norm(vec,axis=2)*np.linalg.norm(decoded,axis=2))
         angle=np.rad2deg(np.arccos(np.clip(cos,-1,1)))
         print('Normal angular error p95/max',np.percentile(angle,[95,100]),flush=True)
-        assert angle.max()<2.5
+        assert np.array_equal(vec,decoded)
     else:
-        assert name=='AO'
+        assert name in ('AO','CleanAO')
         # Grain suppression confined to low-contrast AO regions.
         a=np.array(src,dtype='f')[:,:,0]
         smooth=gaussian_filter(a,.78)
         v=a+(smooth-a)*np.exp(-((smooth-a)/22)**2)
-        Image.fromarray(np.rint(v).astype('uint8')).save(dst,format='WEBP',quality=81,method=6)
+        Image.fromarray(np.rint(v).astype('uint8')).save(dst,format='WEBP',quality=93,method=6)
         decoded=np.asarray(Image.open(io.BytesIO(dst.getvalue())).convert('L'),dtype='f')
         error=np.sqrt(np.mean((decoded-a)**2))/255
         print('AO rms',error,flush=True)

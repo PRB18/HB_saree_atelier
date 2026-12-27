@@ -2,7 +2,6 @@
 from pathlib import Path
 import os
 import numpy as np
-from scipy.ndimage import gaussian_filter
 from PIL import Image
 
 root=Path(os.environ['FIG'])
@@ -57,17 +56,51 @@ a=repeat(u+.058*(np.floor(v/.112)%2),.116)
 b=repeat(v-.056,.112)
 sprig=.38*petal(a*2.25,b*2.2,6)*np.exp(-12*(a*a+b*b))
 diamond=.21*stroke(abs(repeat(u,.047))+abs(repeat(v,.047))-.49,.071)
-design=np.where(band,border,np.where(panel,tile,sprig+diamond))
 # Temporary, scalar thread coverage for live recolouring in the look reviews.
 thread=np.clip(np.where(band,1.5*border,np.where(panel,1.55*tile,
         sprig*3.7+diamond*.68)),0,1).astype('f')
 np.save(root/'thread.npy',thread)
 Image.fromarray(np.rint(thread*255).astype('uint8')).save(root/'live.png')
-height=gaussian_filter(design,(.48,.45),mode='wrap')
-dv,du=np.gradient(height)
-nx=-du*.66
-ny=dv*.79+.043*sin(2*pi*y/4)
-nz=np.ones_like(nx)
-normal=np.stack((nx,ny,nz),axis=-1)
-normal/=np.linalg.norm(normal,axis=2,keepdims=True)
+
+# Runtime sample swatch. Independent, tileable coverage in RGB avoids
+# enlarging the 2K normal or embedding a fixed colourway in the model.
+ty,tx=(np.indices((512,512),dtype='f')+.5)/512
+warp=1.-.18*(.5+.5*cos(2*pi*ty*101))
+a=repeat(tx+.5*np.floor(ty*2),1)
+b=repeat(ty*2-.5,1)
+bud=petal(a*2.25,b*2.20,6)*np.exp(-11*(a*a+b*b))
+lattice=abs(repeat(tx*3,1))+abs(repeat(ty*6,1))
+field=1.2*bud+.108*stroke(lattice-.50,.033)
+a=repeat(tx,1)
+b=(ty-.5)/.70
+d=np.minimum(ty,1-ty)
+blade=abs(a)+abs(b)*.76
+angle=np.arctan2(b,a)
+rad=np.hypot(a,b)
+rim=.318+.086*cos(7*angle)
+trim=stroke(rad-rim,.015)+.72*stroke(rad-.86*rim,.011)
+trim+=.92*stroke(rad-.60*rim,.015)+.8*stroke(rad-.096,.012)
+trim+=.85*stroke(rad,.068)+.74*stroke(rad-.245,.022)*(.5+.5*cos(7*angle))**6
+trim+=.72*stroke(blade-.46,.012)
+trim+=.54*stroke(blade-.42,.008)+.82*stroke(abs(a)-.492,.013)*stroke(b,.106)
+for center,width in [(.022,.007),(.046,.009),(.118,.008),(.144,.004),(.174,.006)]:
+    trim+=.93*stroke(d-center,width)
+trim+=.78*stroke(d-.082,.019)*(.5+.5*cos(2*pi*tx*13))
+trim+=.35*stroke(d-.08-.018*sin(2*pi*tx*13),.004)
+b=repeat(ty,1)
+end=petal(a,b,8)+.6*stroke(abs(a)+abs(b)-.48,.018)+.55*stroke(abs(a)+abs(b)-.565,.014)
+end+=.70*stroke(repeat(tx*2,1),.025)*(abs(b)>.36)
+mask=np.dstack([field,trim,end])*warp[...,None]
+Image.fromarray(np.rint(np.clip(mask,0,1)*255).astype('uint8')).save(root/'swatch.png')
+# A shallow, regular plain weave. Keep the brocade coverage independent
+# of the tangent vectors so changing motifs never leaves embossed ghosts.
+# Bake a periodic tile at full map resolution for use over the entire Loom.
+a = (x+.5)*(2*pi/8)
+b = (y+.5)*(2*pi/8)
+crossing = cos(a)*cos(b)
+height = .034*cos(2*a)+.039*cos(2*b)+.022*crossing
+du = np.roll(height,-1,1)-np.roll(height,1,1)
+dv = np.roll(height,-1,0)-np.roll(height,1,0)
+normal = np.stack((-.5*du,.5*dv,np.ones_like(x)),axis=-1)
+normal /= np.linalg.norm(normal,axis=2,keepdims=True)
 Image.fromarray(np.rint(127.5*(normal+1)).astype('uint8')).save(root/'Relief.png',optimize=True)

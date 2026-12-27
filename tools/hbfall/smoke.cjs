@@ -4,10 +4,11 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const base = path.resolve(__dirname, '../..');
+const baseline=process.env.STUDY==='before';
 const three = path.resolve(process.env.THREE_ROOT || path.join(base, 'node_modules/three'));
-const {transformSync}=require(path.resolve(three,'../esbuild'));
-const clientLoader=transformSync(fs.readFileSync(path.join(base,'src/model-loader.ts'),'utf8'),
-  {loader:'ts',format:'esm',target:'es2022'}).code;
+const {buildSync}=require(path.resolve(three,'../esbuild'));
+const clientLoader=buildSync({entryPoints:[path.join(base,'src/model-loader.ts')],write:false,bundle:true,
+  external:['three','three/*'],format:'esm',target:'es2022'}).outputFiles[0].contents;
 const pageSource = `<!doctype html><script type="importmap">
 {"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}
 </script><style>
@@ -25,7 +26,7 @@ section div{flex:1;display:flex;justify-content:center;align-items:center;gap:8p
 i{height:18px;width:18px;border:1px solid #0001;border-radius:50%;display:inline-block}b{margin:0 6px;font-weight:500}
 footer{height:55px;font-size:14px;letter-spacing:.2px}
 footer span:last-child{margin-left:auto}
-</style><body><header><strong>Nivi.glb</strong><span>Material preview</span>
+</style><body${baseline?'':' data-refined'}><header><strong>Nivi.glb</strong><span>Material preview</span>
 <div><button>Plain</button><button>Woven</button><button>Compare</button><button>Elbows</button><button>Left shoulder</button></div></header>
 <main></main><section></section><footer></footer></body>`;
 const server = http.createServer((req, res) => {
@@ -38,7 +39,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(200,{'Content-Type':'text/javascript'});
     return res.end(clientLoader);
   }
-  const file = url === '/Nivi.glb' ? path.join(base, 'studies/hbfall/Nivi.glb')
+  const file = url === '/Nivi.glb' ? (baseline ? path.join(process.env.FIG,'Before.glb') : path.join(base, 'studies/hbfall/Nivi.glb'))
+    : url === '/swatch.png' ? path.join(base,'studies/hbfall/Nivi-Thread.png')
     : url === '/live.png' && process.env.FIG ? path.join(process.env.FIG,'live.png')
     : url.startsWith('/three/') && /^[/a-zA-Z0-9_.-]+$/.test(url) && !url.includes('..')
       ? path.join(three, url.slice(7)) : null;
@@ -53,7 +55,7 @@ const server = http.createServer((req, res) => {
 
 async function verify() {
   const T = await import('three');
-  const {loadModel}=await import('/model-loader.js');
+  const {loadModel,setWovenMotif}=await import('/model-loader.js');
   const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
   const result=await loadModel('/Nivi.glb',{path:'/three/examples/jsm/libs/draco/gltf/'});
   const g=result.parser.json;
@@ -159,21 +161,52 @@ async function verify() {
   }
   // Keep the actual GLB and renderer alive until the browser screenshot.
   // Changes apply to individual material uniforms on the same decoded meshes.
-  const cloth=await new T.TextureLoader().loadAsync('/live.png');
-  const buf=document.createElement('canvas');
-  buf.width=buf.height=2048;
-  const tc=buf.getContext('2d');
-  tc.drawImage(cloth.image,0,0);
-  const pixel=tc.getImageData(0,0,2048,2048);
-  for(let i=0;i<pixel.data.length;i+=4){
-    const val=255-135*pixel.data[i]/255;
-    pixel.data[i]=pixel.data[i+1]=pixel.data[i+2]=val;
+  const updated=model.getObjectByName('Saree').userData.finish==='nivi-silk';
+  if(updated!==document.body.hasAttribute('data-refined'))throw Error('Unexpected model revision');
+  const cloth = await new T.TextureLoader().loadAsync(updated?'/swatch.png':'/live.png');
+  let brocade;
+  if(!updated){
+    const buf=document.createElement('canvas');
+    buf.width=buf.height=2048;
+    const tc=buf.getContext('2d');
+    tc.drawImage(cloth.image,0,0);
+    const pixel=tc.getImageData(0,0,2048,2048);
+    for(let i=0;i<pixel.data.length;i+=4){
+      const val=255-135*pixel.data[i]/255;
+      pixel.data[i]=pixel.data[i+1]=pixel.data[i+2]=val;
+    }
+    tc.putImageData(pixel,0,0);
+    brocade=new T.CanvasTexture(buf);
+    brocade.flipY=false;
+    brocade.colorSpace=T.SRGBColorSpace;
+    brocade.anisotropy=4;
   }
-  tc.putImageData(pixel,0,0);
-  const brocade=new T.CanvasTexture(buf);
-  brocade.flipY=false;
-  brocade.colorSpace=T.SRGBColorSpace;
-  brocade.anisotropy=4;
+  const tile=cloth;
+  tile.flipY=false;
+  tile.anisotropy=4;
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;
+  const weave=(palette,enabled)=>{
+    const dyes=palette===blacks ? [0x977764,0xd29672,0xcf906b] : [0xb59369,0x785020,0x614525];
+    for(const [i,name] of expected.slice(3).entries())for(const m of slots[name]){
+      if(updated)setWovenMotif(m,enabled?tile:null,dyes[i]);
+      else {m.map=enabled?brocade:null;m.needsUpdate=true}
+    }
+  };
+  if(updated){
+    // An independent motif colour must stay visible on black and change
+    // without replacing meshes or reloading the model.
+    paint(blacks,null);
+    const a=render(false);
+    weave(blacks,true);
+    const b=render(false);
+    weave(creams,true);
+    const c=render(false);
+    weave(blacks,false);
+    const d=render(false);
+    const motif=[diff(a,b),diff(b,c),diff(a,d)];
+    if(motif[0]<1500 || motif[1]<500 || motif[2]>10)throw Error('Woven swap '+motif);
+    results.push(motif);
+  }
   const w=552,h=865;
   renderer.setSize(w*3,h);
   renderer.setScissorTest(true);
@@ -216,12 +249,9 @@ async function verify() {
     for(let n=0;n<count;n++){
       const palette=swatches[mode>=3 ? 0 : n];
       paint(palette,null);
-      if(mode===1 || mode===2){
-        for(const slot of expected.slice(3))for(const m of slots[slot]){
-          if(n===2 && mode===2)m.map=pattern;
-          else if(n===1 || mode===1)m.map=brocade;
-          m.needsUpdate=true;
-        }
+      weave(palette,mode===1 || (mode===2 && n<2) || mode>=3);
+      if(n===2 && mode===2){
+        for(const slot of expected.slice(3))for(const m of slots[slot]){m.map=pattern;m.needsUpdate=true}
       }
       const div=document.createElement('div');
       for(const tint of palette.slice(3,5)){
@@ -254,10 +284,44 @@ async function verify() {
     }
     if(gl.getError()!==gl.NO_ERROR) throw Error('Comparison rendering failed');
   }
+  // Identical lenses, base dyes, framing and exposure for both compressed assets.
+  window.study=(name,scale)=>{
+    const frames={
+      leftOblique:[[.058,1.217,.114],[.40,.055,-.128],1],
+      rightAbove:[[.0,1.22,.126],[-.343,.574,.106],1],
+      rightSide:[[-.105,1.25,.005],[-.49,.088,.14],1],
+      topLeft:[[.04,1.208,.14],[.41,.672,-.08],1],
+      front:[[.145,.86,-.06],[0,.34,4.10],0],
+      back:[ [.14,.86,-.06],[0,.34,-4.10],1],
+      left:[[.127,1.219,.031],[.46,.205,.06],1],
+      right:[[-.105,1.25,.005],[-.317,.192,-.454],1],
+      collar:[[0,1.657,.051],[.027,.065,.386],0],
+      shoulder:[[.136,1.596,.034],[.369,.142,.438],0],
+      hem:[[-.046,.096,.201],[-.045,.106,.659],0],
+      zari:[[-.015,.065,.244],[.036,.058,.25],0],
+      arm:[[.216,1.348,.136],[.386,.069,.449],0],
+      cuff:[[.089,1.26,.238],[.129,.078,.286],0]
+    };
+    const [center,offset,i]=frames[name];
+    const full=['front','back'].includes(name);
+    const width=Math.round((full?836:1060)*scale),height=Math.round((full?1512:664)*scale);
+    renderer.setScissorTest(false);
+    renderer.setSize(width,height);
+    renderer.setViewport(0,0,width,height);
+    camera.aspect=width/height;
+    camera.updateProjectionMatrix();
+    camera.position.fromArray(center).add(new T.Vector3(...offset));
+    camera.lookAt(...center);
+    paint(swatches[i],null);
+    weave(swatches[i],true);
+    renderer.render(scene,camera);
+    if(gl.getError()!==gl.NO_ERROR)throw Error('Study failed '+name);
+    return renderer.domElement.toDataURL();
+  };
   buttons.forEach((b,n)=>b.onclick=()=>draw(n));
   draw(0);
   window.releasePreview=()=>{
-  floor.geometry.dispose();floor.material.dispose();cloth.dispose();brocade.dispose();
+  floor.geometry.dispose();floor.material.dispose();cloth.dispose();brocade?.dispose();
   model.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
   for(const list of Object.values(slots))for(const m of list)m.dispose();
   pattern.dispose(); room.dispose(); hdri.dispose(); pm.dispose(); renderer.dispose();
@@ -271,9 +335,22 @@ async function verify() {
     browser=await chromium.launch({headless:true,channel:'chrome',
       args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
     const page=await browser.newPage({viewport:{width:1656,height:1074}});
-    page.on('pageerror',e=>console.error(e.message));
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',e=>{if(e.type()==='error' && !e.text().includes('404'))errors.push(e.text())});
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
     console.log(await page.evaluate(verify));
+    if(process.env.STUDY){
+      const names=(process.env.ANGLES||'front back left right collar shoulder hem zari arm cuff leftOblique').split(' ');
+      for(const name of names){
+        const url=await page.evaluate(([n,s])=>window.study(n,s),[name,Number(process.env.SCALE||1)]);
+        fs.writeFileSync(path.join(process.env.FIG,(baseline?'before':'after')+'-'+name+'.png'),
+          Buffer.from(url.split(',')[1],'base64'));
+      }
+      await page.evaluate(()=>window.releasePreview());
+      if(errors.length)throw Error(errors.join('\\n'));
+      return;
+    }
     await page.getByRole('button',{name:'Woven'}).click();
     await page.getByRole('button',{name:'Compare'}).click();
     await page.locator('button[aria-pressed=true]',{hasText:'Compare'}).waitFor();
@@ -283,6 +360,7 @@ async function verify() {
       await page.screenshot({path:path.join(base,'studies/hbfall/Nivi-'+file+'.png')});
     }
     await page.evaluate(()=>window.releasePreview());
+    if(errors.length)throw Error(errors.join('\\n'));
   } finally {
     if(browser) await browser.close();
     server.close();

@@ -4,6 +4,8 @@ The neutral static asset and review sheets live in `studies/hbfall`. Use `Nivi.g
 
 The shared Three.js loader in `src/model-loader.ts` accepts either embedded bytes and decoder files or a URL and decoder directory. For example, serve Three's `examples/jsm/libs/draco/gltf/` at `/draco/gltf/` and call `await loadModel('/models/Nivi.glb', {path:'/draco/gltf/'})`. GLTFLoader uses native browser WebP decoding for EXT_texture_webp. The backup works with viewers lacking these extensions. This study does not replace the configurator's embedded model.
 
+For the black and maroon look, load `Nivi-Thread.png` as a linear, repeating Three.js texture with `flipY=false`. Pass it to `setWovenMotif(material, tile, threadHex)` from the same module for each saree slot. Its red, green and blue channels control the field, border and pallu yarns. The live colour remains on `material.color`. Use `setWovenMotif(material, null)` to switch back to plain silk before assigning a conventional colour map. The optional swatch is separate from the neutral GLB. The viewer applies the finish only to models marked `nivi-silk`.
+
 ## Rebuild
 
 Use Blender 5.3, system Python with NumPy, SciPy and Pillow, and an empty scratch directory in the FIG environment variable. Run the following from the repository root. Blender must be on PATH. The fitted starting form is included so regenerating the cloth does not require the original HBFall project. The optional sculpt script records how that form was derived from the original Clay.blend.
@@ -26,26 +28,33 @@ blender -b "$env:FIG/Runtime.blend" --python-exit-code 1 -P tools/hbfall/sleeves
 $env:PREPARE_SLEEVES=$null
 python tools/hbfall/sleeves.py
 blender -b "$env:FIG/Runtime.blend" --python-exit-code 1 -P tools/hbfall/sleeves.py
-blender -b "$env:FIG/Pressed.blend" --python-exit-code 1 -P tools/hbfall/occlusion.py
+blender -b "$env:FIG/Pressed.blend" --python-exit-code 1 -P tools/hbfall/refine.py
+blender -b "$env:FIG/Fitted.blend" --python-exit-code 1 -P tools/hbfall/occlusion.py
+python tools/hbfall/denoise.py
 python tools/hbfall/weave.py
 $env:PYTHON_BIN=(Get-Command python).Source
-blender -b "$env:FIG/Pressed.blend" --python-exit-code 1 -P tools/hbfall/package.py
+blender -b "$env:FIG/Fitted.blend" --python-exit-code 1 -P tools/hbfall/package.py
 python tools/hbfall/distortion.py
-$env:SIZE="1680"
-$env:MODES="noir check ivory"
-blender -b studies/hbfall/Nivi.blend --python-exit-code 1 -P tools/hbfall/proofs.py
-python tools/hbfall/boards.py
+Copy-Item "$env:FIG/swatch.png" studies/hbfall/Nivi-Thread.png
 node tools/hbfall/smoke.cjs
+python -c "import os,pathlib,subprocess; (pathlib.Path(os.environ['FIG'])/'Before.glb').write_bytes(subprocess.check_output(['git','show','9dfa665:studies/hbfall/Nivi.glb']))"
+$env:SCALE="1.25"
+$env:STUDY="before"
+node tools/hbfall/smoke.cjs
+$env:STUDY="after"
+node tools/hbfall/smoke.cjs
+$env:STUDY=$null
+python tools/hbfall/compare.py
 ```
 
 To work from the pre-export Base.blend already in FIG, start at measure_form.py. The first set_cut.py call records the fitted triangle diagonals. The second one applies the new loom. On systems without Segoe UI, set HB_FONT to a TrueType font. Chrome, Playwright and Three.js are needed for the loopback test. THREE_ROOT can point to an existing Three.js installation.
 
 ## Checks
 
-The original textile measures 5.5 × 1.15 m, with 368 × 78 quads. The visible edge starts under the arm. The tucked section shares the body material. The sleeve pass smooths the two elbow regions using a local bi-Laplacian, checks for new surface intersections and retains the original topology. The front fan, mannequin and rest of the blouse keep their geometry.
+The original textile measures 5.5 × 1.15 m, with 368 × 78 quads. The visible edge starts under the arm. The tucked section shares the body material. The sleeve pass smooths the two elbow regions using a local bi-Laplacian, checks for new surface intersections and retains the original topology. The final pass seats the top row just inside the bodice, separates the hidden lining, laps the collar and rounds the cuffs. Only the front hem gains new samples. The 4,080 extra triangles use linear interpolation in the original two UV layouts. Back seams share the blouse body dye.
 
-UV0 now packs metric charts. The body has two relief cuts in the inner wrap and a pleat return. The five straight rectangular trims and end panel have independent axis-aligned boundaries. Arc length determines the trim spans. The rectangular solve allows interior coordinates to relax with the weave. For a 50 mm square checker use 110 × 44 cells across the atlas, or 55 × 22 repeats for a 2 × 2 tile. That ratio describes the packed UV space. Physical fabric dimensions have not changed. UV1 is reserved for baked AO. The preview thread mask in FIG is temporary and the export has no colour texture.
+UV0 now packs metric charts. The body has two relief cuts in the inner wrap and a pleat return. The five straight rectangular trims and end panel have independent axis-aligned boundaries. Arc length determines the trim spans. The rectangular solve allows interior coordinates to relax with the weave. For a 50 mm square checker use 110 × 44 cells across the atlas, or 55 × 22 repeats for a 2 × 2 tile. That ratio describes the packed UV space. Physical fabric dimensions have not changed. UV1 is reserved for baked AO. The fresh 2K Cycles bake is filtered on the small garment islands. The periodic 2K thread normal is stored losslessly in WebP.
 
-The package script reads the Draco mesh back, checks the six material slots, UV winding, floor contact, budget and non-adjacent cloth intersections. Exposure tests a centroid and three interior points per face from six review directions. A hit on any ray counts the whole triangle as visible. Distortion is the larger absolute departure from 1 of the two principal length scales, weighted by world-space triangle area for percentile reporting. The side hem transition is the largest remaining local error. Independent rectangular charts can interrupt continuous artwork at their joins.
+The package script reads the Draco mesh back, checks the six material slots, UV winding, floor contact, budget and non-adjacent cloth intersections. The tuck check casts rays to the concealed edge from 72 azimuths at five elevations. Exposure tests a centroid and three interior points per face from six review directions. A hit on any ray counts the whole triangle as visible. Distortion is the larger absolute departure from 1 of the two principal length scales, weighted by world-space triangle area for percentile reporting. Independent rectangular charts can interrupt continuous artwork at their joins.
 
-The browser checks load only the Draco and WebP asset, verify both UV channels, map dimensions and live swaps for all six material slots, then capture Nivi-WebGL, Nivi-Elbows and Nivi-Left-Shoulder. The Cycles sheets Nivi-Black-Maroon, Nivi-Shoulder, Nivi-Ivory-Gold and Nivi-UV show the preceding 82eae78 fitting. Nivi-Clay and Nivi-Silk are the earlier 3bcb229 reviews.
+The five Nivi-Compare sheets use paired Chrome captures of the 9dfa665 and revised compressed files at fixed camera positions. The browser checks load only the Draco and WebP asset, verify both UV channels, map dimensions and live swaps for all six material slots, then capture Nivi-WebGL, Nivi-Elbows and Nivi-Left-Shoulder. The Cycles sheets Nivi-Black-Maroon, Nivi-Shoulder, Nivi-Ivory-Gold and Nivi-UV show the preceding 82eae78 fitting. Nivi-Clay and Nivi-Silk are the earlier 3bcb229 reviews.
