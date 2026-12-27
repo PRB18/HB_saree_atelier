@@ -1,6 +1,34 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),{resolve}=require('node:path'),{pathToFileURL}=require('node:url'),fs=require('node:fs')
 const url=pathToFileURL(resolve(process.argv[2]||'dist/index.html')).href
 fs.mkdirSync('qa-output',{recursive:true})
+async function checkGallery(page,mobile){
+ const choose=async selector=>{
+  const button=page.locator(selector)
+  if(mobile)await button.tap()
+  else await button.press('Enter')
+ }
+ const original=await page.textContent('#selected')
+ const bounds=await page.locator('#start-design').boundingBox()
+ assert(bounds.y+bounds.height<=page.viewportSize().height)
+ const actions=[
+  [null,'teal'],['#zari-detail','zari'],['#zari-detail','teal'],
+  ['[aria-controls=look-maroon]','maroon'],['[aria-controls=look-teal]','teal'],['[aria-controls=look-ivory]','ivory']
+ ]
+ for(const [selector,look] of actions){
+  if(selector)await choose(selector)
+  const photo=page.locator('.portraits img:visible')
+  assert.equal(await photo.getAttribute('id'),'look-'+look)
+  assert(await photo.evaluate(img=>img.naturalWidth>=1200&&img.src.startsWith('data:image/webp;base64,')))
+  assert.equal(await page.textContent('#concept-caption'),'Concept visual, final piece may differ')
+  assert(await page.isVisible('#concept-caption'))
+  assert.equal(await page.isVisible('#zari-detail'),look==='teal'||look==='zari')
+  const selected=look==='zari'?'teal':look
+  assert.equal(await page.getAttribute('.look-shades [aria-pressed=true]','aria-controls'),'look-'+selected)
+ }
+ await choose('#start-design')
+ assert(await page.evaluate(()=>document.activeElement.id==='configurator'&&Math.abs(document.activeElement.getBoundingClientRect().top)<1))
+ assert.equal(await page.textContent('#selected'),original)
+}
 async function checkMobileFit(page,bounds){
  const scene=page.locator('#scene')
  const clear=async()=>{
@@ -120,6 +148,7 @@ for(const mode of ['desktop','mobile','fallback']){
  const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await page.goto(url);await page.waitForSelector('.loading',{state:'hidden',timeout:18000})
  await fits()
+ await checkGallery(page,mobile)
  const pixels=async()=>{await page.waitForTimeout(95);return page.evaluate(()=>{let c=document.createElement('canvas');c.width=128;c.height=128;c.getContext('2d').drawImage(document.querySelector('#scene'),0,0,128,128);return c.toDataURL()})}
  if(fallback){
   assert(await page.isVisible('#static'))
@@ -163,6 +192,7 @@ for(const mode of ['desktop','mobile','fallback']){
  await click('summary')
  await click('[data-key=border][data-val="2"]');await click('[data-key=zari][data-val="1"]')
  await click('footer .primary')
+ assert(await page.evaluate(()=>Math.abs(document.querySelector('#configurator').getBoundingClientRect().top)<1))
  assert.deepEqual(await page.locator('[data-dim]').evaluateAll(list=>list.map(e=>e.dataset.dim)),['blouse','sleeve','length','width'])
  await page.fill('[data-dim=sleeve]','')
  await click('footer .primary')

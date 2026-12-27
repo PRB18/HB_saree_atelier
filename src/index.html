@@ -1,7 +1,38 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#faf9f5"><title>HB · Saree Atelier</title><style>/*CSS*/</style></head>
 <body>
-<header>
+<section id="lookbook" aria-label="Saree concept gallery">
+ <div class="brand"><span>HB</span><i></i>Saree Atelier</div>
+ <figure>
+  <div class="portraits" aria-live="polite">
+   <img id="look-teal" src="@gallery/teal@" alt="Peacock teal saree with gold butis, a floral border and a long paisley pallu" width="1432" height="1792" fetchpriority="high">
+   <img id="look-maroon" src="@gallery/maroon@" alt="Maroon saree with a wide gold border and a fringed pallu" width="1432" height="1792" hidden>
+   <img id="look-ivory" src="@gallery/ivory@" alt="Ivory saree with pale gold motifs and a matching blouse" width="1432" height="1792" hidden>
+   <img id="look-zari" src="@gallery/zari@" alt="Close-up of gold floral zari woven along the teal silk border" width="1432" height="1792" hidden>
+  </div>
+  <button type="button" id="zari-detail" aria-controls="look-zari" aria-describedby="concept-caption">
+   <img alt=""><span>Zari detail</span>
+  </button>
+  <figcaption id="concept-caption">Concept visual, final piece may differ</figcaption>
+ </figure>
+ <div class="look-options">
+  <div class="look-title">
+   <svg viewBox="0 0 176 40" aria-hidden="true">
+    <path d="M1 25h57m60 0h57M88 33C75 21 87 8 88 4c1 4 13 17 0 29Zm0 0c-13 0-17-9-18-18 8 2 13 7 18 18Zm0 0c13 0 17-9 18-18-8 2-13 7-18 18Zm-1 0c-10 4-18 0-23-8 7 0 10 2 14 5m11 3c10 4 18 0 23-8-7 0-10 2-14 5M88 15v18"/>
+    <path fill="currentColor" d="m57 25 3-2 3 2-3 2zm56 0 3-2 3 2-3 2z"/>
+   </svg>
+   <h2>Peacock teal</h2>
+   <p>Floral butis and a paisley pallu in gold zari</p>
+  </div>
+  <div class="look-shades" role="group" aria-label="Saree colours" aria-describedby="concept-caption">
+   <button type="button" aria-controls="look-teal" aria-pressed="true" data-title="Peacock teal"><img alt="">Teal</button>
+   <button type="button" aria-controls="look-maroon" aria-pressed="false" data-title="Deep maroon"><img alt="">Maroon</button>
+   <button type="button" aria-controls="look-ivory" aria-pressed="false" data-title="Warm ivory"><img alt="">Ivory</button>
+  </div>
+  <button type="button" id="start-design" aria-controls="configurator">Design your saree<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m-7-7 7 7 7-7"/></svg></button>
+ </div>
+</section>
+<header id="configurator" tabindex="-1">
  <div class="brand"><span>HB</span><i></i>Saree Atelier</div>
  <nav aria-label="Consultation steps"></nav>
  <div class="actions"><button data-act="saved" data-icon="bookmark" aria-label="Saved designs"><span>Saved designs</span></button><button data-act="new" data-icon="new" title="New consultation" aria-label="New consultation"></button></div>

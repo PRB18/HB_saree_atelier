@@ -6,6 +6,8 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 
 ## Running a consultation
 
+The concept gallery opens on teal. Select a shade to see its full drape. **Zari detail** opens the teal border close-up. Use **Design your saree** to scroll to the configurator, or append `#configurator` to the page URL to go there directly. Browsing a concept leaves the current consultation unchanged.
+
 Design opens **On form** with a slow turn. Tap the fitting or select a control to stop. The rotate button restarts it. The separate play button controls fabric movement. Under reduced motion both start still. Choose **Fabric** for the suspended cloth study.
 
 Open **Studio** in the lower left to switch between green velvet and ivory, or between matte black and antique bronze. These are viewing preferences for the current page. The consultation file stores the textile choices independently. Select **Zari border**, **Weave** or **Pallu** to inspect the current design. Select the same thumbnail again or choose **Full view** to return.

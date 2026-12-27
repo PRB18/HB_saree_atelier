@@ -33,7 +33,7 @@ export function editMotif(panel:HTMLElement,foot:HTMLElement,original:Design,mod
  let frame=0
  const q=<E extends HTMLElement=HTMLElement>(s:string)=>panel.querySelector<E>(s)!
  const listen=(s:string,fn:()=>void)=>{q(s).onclick=fn}
- const jump=()=>{panel.parentElement!.scrollTop=0;window.scrollTo(0,0);q('h1').tabIndex=-1;q('h1').focus({preventScroll:true})}
+ const jump=()=>{panel.parentElement!.scrollTop=0;document.getElementById('configurator')!.scrollIntoView();q('h1').tabIndex=-1;q('h1').focus({preventScroll:true})}
  function footer(label:string,done:()=>void){
    foot.innerHTML='<button class="ghost" id="cancelArt">Cancel</button><button class="primary" id="acceptArt">'+label+'</button>'
    foot.querySelector<HTMLButtonElement>('#cancelArt')!.onclick=()=>{cancelAnimationFrame(frame);close(false)}

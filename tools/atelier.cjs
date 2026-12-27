@@ -51,7 +51,7 @@ async function sweep(page){
    page.setDefaultTimeout(10000)
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,300))})
-   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+   await page.goto(pathToFileURL(resolve('dist/index.html')).href+'#configurator')
    await page.waitForSelector('.loading',{state:'hidden',timeout:30000})
    const click=s=>mobile?page.tap(s):page.click(s)
    const act=name=>click('[data-act='+name+']')
@@ -69,7 +69,7 @@ async function sweep(page){
    }
    await click('[aria-label=Black]')
    await page.waitForFunction(old=>[...document.querySelectorAll('#closeups canvas')].every((c,i)=>c.toDataURL()!==old[i]),teal)
-   await page.evaluate(()=>scrollTo(0,0));await settled()
+   await page.locator('#configurator').evaluate(el=>el.scrollIntoView());await settled()
    const pixels=async()=>{await settled();return page.locator('#scene').evaluate(c=>c.toDataURL())}
    const dark=await pixels()
    if(mobile)await click('#setting')
@@ -86,6 +86,7 @@ async function sweep(page){
     [[1440,900],[1280,800],[1024,768],[950,1050],[1366,768],[1920,1080]]
    for(const [width,height] of sizes){
     await page.setViewportSize({width,height})
+    await page.locator('#configurator').evaluate(el=>el.scrollIntoView())
     for(const full of mobile?[false,true]:[false]){
      if(full)await act('full')
      await settled()
