@@ -5,7 +5,6 @@ import {editMotif,thumbnail} from './editor'
 import {blouseParts,blouseDyes,validDyes,fabrics,pallus,blouses,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
 import {printTile,tile,swatch,canvas} from './weave'
 import {viewer} from './view'
-import {initGallery} from './gallery'
 
 const $=<E extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<E>(s)!
 const all=(s:string)=>Array.from(document.querySelectorAll<HTMLElement>(s))
@@ -188,7 +187,7 @@ function go(i:number){
  }
  if(i===0&&step>0)onForm=!Object.keys(errors(b)).length
  step=i;invalid=false;render();$('#scroll').scrollTop=0
- $('#configurator').scrollIntoView();$('h1').tabIndex=-1;$('h1').focus({preventScroll:true})
+ window.scrollTo(0,0);$('h1').tabIndex=-1;$('h1').focus({preventScroll:true})
 }
 panel.addEventListener('input',e=>{
  const el=e.target as HTMLInputElement
@@ -281,7 +280,7 @@ function printSheet(){
 window.addEventListener('afterprint',()=>$('#paper').replaceChildren())
 function expand(){
  const full=studio.classList.toggle('expanded')
- for(const el of all('#lookbook, header, aside'))el.inert=full
+ for(const el of all('header, aside'))el.inert=full
  titleButton('full',full?'Exit expanded view':'Expand preview',full?'shrink':'expand')
  $('[data-act=full]').focus({preventScroll:true})
 }
@@ -334,7 +333,7 @@ document.addEventListener('click',ev=>{
      render()
      $('[data-act=edge]').focus()
     })
-    $('#scroll').scrollTop=0;$('#configurator').scrollIntoView()
+    $('#scroll').scrollTop=0;window.scrollTo(0,0)
     break
   }
   case 'library':case 'editMotif':case 'newMotif':{
@@ -378,7 +377,6 @@ window.addEventListener('keydown',e=>{
 })
 matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change',e=>{airOn=!e.matches;wind()})
 all('button[aria-label]').forEach(e=>e.title=e.getAttribute('aria-label')!)
-initGallery()
 wind();render()
 async function startPreview(){
  try{

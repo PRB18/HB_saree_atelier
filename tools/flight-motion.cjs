@@ -26,7 +26,7 @@ const assert=require('node:assert/strict')
      return draw.call(this,mode,n,...args)
     }
    })
-   await page.goto(pathToFileURL(resolve('dist/index.html')).href+'#configurator')
+   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
    await page.waitForSelector('.loading',{state:'hidden',timeout:30000})
    const act=x=>page.locator('[data-act='+x+']').click({timeout:6500})
    const image=()=>page.evaluate(()=>{

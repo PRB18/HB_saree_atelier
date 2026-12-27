@@ -27,7 +27,7 @@ function normalize(text){
    page.setDefaultTimeout(15000)
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,300))})
-   const response=await page.goto(url+'#configurator',{timeout:120000})
+   const response=await page.goto(url,{timeout:120000})
    if(live){
     assert.equal(response.status(),200)
     const body=await response.text()
