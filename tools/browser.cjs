@@ -1,6 +1,36 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),{resolve}=require('node:path'),{pathToFileURL}=require('node:url'),fs=require('node:fs')
 const url=pathToFileURL(resolve(process.argv[2]||'dist/index.html')).href
 fs.mkdirSync('qa-output',{recursive:true})
+async function checkMobileFit(page,bounds){
+ const scene=page.locator('#scene')
+ const clear=async()=>{
+  const [top,canvas,bottom]=await Promise.all(['#viewtop','#scene','.controls'].map(s=>page.locator(s).boundingBox()))
+  assert(top.y+top.height<=canvas.y&&canvas.y+canvas.height<=bottom.y,'mobile toolbars must stay outside the canvas')
+ }
+ await clear()
+ for(const tilt of [null,'ArrowUp','ArrowDown']){
+  await scene.press('Home')
+  if(tilt){await scene.press(tilt);await scene.press(tilt)}
+  for(let i=0;i<16;i++){
+   const {top,bottom,height}=await bounds()
+   assert(top>0&&bottom>top&&bottom<height-1,'clipped fitting at '+(tilt||'level')+' / '+i)
+   await scene.press('ArrowRight')
+  }
+ }
+ await scene.press('Home')
+ await scene.press('=')
+ const viewport=page.viewportSize()
+ for(const [width,height] of [[320,568],[844,390],[932,430]]){
+  await page.setViewportSize({width,height})
+  await clear()
+  await page.locator('[data-act=full]').tap()
+  await clear()
+  await page.keyboard.press('Escape')
+ }
+ await page.setViewportSize(viewport)
+ await scene.press('Home')
+ console.log('Mobile fitting clear at 48 angles and in zoomed and expanded layouts')
+}
 async function checkNavigation(page,mobile){
  const scene=page.locator('#scene'),box=await scene.boundingBox()
  const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2)
@@ -26,7 +56,7 @@ async function checkNavigation(page,mobile){
    const row=Math.floor((i>>2)/c.width)
    top=Math.min(top,row);bottom=Math.max(bottom,row)
   }
-  return {top,bottom}
+  return {top,bottom,height:c.height}
  })
  const before=await bounds()
  assert(before.bottom>before.top)
@@ -62,6 +92,7 @@ async function checkNavigation(page,mobile){
  assert.equal(await page.evaluate(()=>window.scrollY),scroll)
  if(session)await session.detach()
  await scene.press('Home')
+ if(mobile&&await page.locator('#studio.fitted').count())await checkMobileFit(page,bounds)
  console.log(mobile?'Pinch and touch pan OK':'Wheel and mouse pan OK')
 }
 ;(async()=>{

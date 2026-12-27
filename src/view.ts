@@ -13,6 +13,8 @@ async function fromBlender(id:string){
  return (await loadModel(ab,{files:__DRACO__})).scene
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const mobile=matchMedia('(max-width:900px), (pointer:coarse) and (orientation:landscape) and (max-height:500px)')
+const fittingPitch=.065,orbitWidth=.71
 export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spin:boolean)=>void){
  const canvas=el.querySelector('canvas')!
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
@@ -94,7 +96,11 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    const open=detail&&!glide?Math.max(2.22,6.04/ratio):Math.max(compact?2.48:2.22,across/ratio,vertical)
    // The posed figure (including the tilted train) projects at ~1.007
    // times its height. Retain lateral clearance through a full orbit.
-   const span=(fit?Math.max(radius*1.119,radius*.71/ratio):open)/mag
+   // At steep mobile tilts, the train can project below the feet. Bound
+   // its complete orbit so turning in place never changes the scale.
+   const angle=pitch+fittingPitch
+   const tilted=fit&&mobile.matches ? 1.03*(Math.cos(angle)+orbitWidth*Math.abs(Math.sin(angle))) : 0
+   const span=(fit?Math.max(radius*1.119,radius*orbitWidth/ratio,radius*tilted):open)/mag
    const offset=verticalOffset()
    camera.position.x=panX+(glide?.x??0)*remain
    camera.position.y=panY+(glide?.y??0)*remain-offset*span
@@ -112,7 +118,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  }
  function draw(){
   if(!glide){stage.rotation.y=theta;stage.rotation.x=tilt}
-  stage.rotation.x+=fit?.065:0
+  stage.rotation.x+=fit?fittingPitch:0
   floor.visible=fit&&stage.rotation.x>.01
   renderer.render(scene,camera);dirty=false
  }
@@ -141,7 +147,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    }
    dirty=true
   }
-  if(glide||(!fit&&(dx||dy)))project(now)
+  if(glide||(!fit&&(dx||dy))||(fit&&mobile.matches&&dy))project(now)
   if(dirty)draw()
   if(glide||orbitX||orbitY||targetZoom!==zoom||spin||autoWind)invalidate()
   else last=0

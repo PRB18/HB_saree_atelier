@@ -311,6 +311,23 @@ body:has(.expanded){overflow:hidden}
 }
 @media(max-width:360px){#viewtop .lens svg:first-child:not(.preset svg){display:none}}
 #studio.fitted{background:radial-gradient(ellipse at 54% 49%,#efeeec 0,#cccbc9 45%,transparent 77%),linear-gradient(#93918f,#aaa9a7 73%,#c6c5c2 90%,#dad9d5)}
+/* Keep the entire orbit, including a zoomed or panned train, between the two toolbars. */
+@media(max-width:900px),(pointer:coarse) and (orientation:landscape) and (max-height:500px){
+ #studio.fitted{display:grid;grid-template-rows:auto minmax(0,1fr) auto;row-gap:4px;padding-block:10px}
+ #studio.fitted #view{grid-row:2;position:relative;overflow:hidden}
+ #studio.fitted #viewtop,#studio.fitted .controls{position:static;margin-inline:10px}
+ #studio.fitted.expanded{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}
+@media(max-width:900px){
+ #studio.fitted:not(.expanded){height:clamp(315px,50dvh,590px)}
+ body:has(#studio.fitted) #panel :is(button,summary,input,textarea){scroll-margin-top:min(51dvh,600px)}
+}
+@media(max-width:900px) and (max-height:500px){
+ #studio.fitted:not(.expanded){height:min(280px,100dvh - var(--top))}
+}
+@media(min-width:901px) and (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+ main:has(#studio.fitted){min-height:0}
+}
 @media(max-width:390px){#viewtop .mode button{padding-inline:6px}#viewtop>div{gap:3px}#viewtop{left:10px;right:10px}}
 @media(max-width:344px){#viewtop .lens [data-act=detail] span{font-size:10px}#viewtop button{width:32px;height:32px}}
 /* Extend the Design panel in place. Keep the 3D preview and footer mounted. */
