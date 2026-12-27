@@ -8,7 +8,7 @@
 </header>
 <main>
  <section id="studio" aria-label="3D preview">
-  <div id="view"><div class="shadow"></div><canvas id="scene" aria-label="Interactive saree. Scroll or pinch to zoom. Drag up and down to move, sideways to rotate, or in any direction to pan when zoomed in. Use plus and minus to zoom, arrow keys to rotate or pan, and Home to reset." tabindex="0"></canvas><div id="static" hidden></div></div>
+  <div id="view"><div class="shadow"></div><canvas id="scene" aria-label="Interactive saree. Scroll or pinch to zoom. Drag up and down to move, sideways to rotate. When zoomed, choose Pan or Rotate for dragging and arrow keys. Use plus and minus to zoom, Space to turn, and Home to reset." tabindex="0"></canvas><div id="static" hidden></div></div>
   <div id="viewtop"><span class="tag" data-icon="cube">3D preview</span><div class="mode" hidden role="group" aria-label="Preview mode"><button data-act="cloth">Fabric</button><button data-act="form">On form</button></div><div><div class="lens"><button data-act="detail" aria-pressed="false" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg><span>Detail</span></button><label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label></div><button data-act="pause" class="icon" aria-label="Pause fabric motion"></button><button data-act="full" class="icon" data-icon="expand" aria-label="Expand preview"></button></div></div>
   <div class="loading" role="status">Preparing silk…</div>
   <div id="closeups" role="group" aria-label="Textile details" hidden>
@@ -34,6 +34,10 @@
    </div>
    <span class="hint"><span id="dragHint">↔ Rotate · ↕ Move</span><span class="wheelHint">Scroll to zoom</span><span class="touchHint">Pinch to zoom</span></span>
    <div class="dock">
+    <div id="gesture" role="group" aria-label="Zoomed drag and arrow keys" hidden>
+     <button data-act="pan" aria-pressed="true">Pan</button>
+     <button data-act="rotate" aria-pressed="false">Rotate</button>
+    </div>
     <output id="zoom" aria-label="Zoom" aria-live="off">100%</output>
     <i></i><button data-act="spin" data-icon="spin" aria-label="Auto-rotate" aria-pressed="false"></button>
     <button data-act="reset" data-icon="reset" aria-label="Reset view"></button>

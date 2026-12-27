@@ -37,8 +37,9 @@ function titleButton(act:string,title:string,glyph:string){
 }
 function wind(){titleButton('pause',airOn?'Pause fabric motion':'Resume fabric motion',airOn?'pause':'play')}
 function controls(z:number,spin:boolean){
- $('#zoom').textContent=Math.round(z*100)+'%'
- $('[data-act=spin]').setAttribute('aria-pressed',String(spin))
+ const zoom=$('#zoom'),turn=$('[data-act=spin]'),label=Math.round(z*100)+'%'
+ if(zoom.textContent!==label)zoom.textContent=label
+ if(turn.getAttribute('aria-pressed')!==String(spin))turn.setAttribute('aria-pressed',String(spin))
 }
 function fallback(){
  if(failed){const el=$('#static');el.innerHTML=''
@@ -379,7 +380,7 @@ all('button[aria-label]').forEach(e=>e.title=e.getAttribute('aria-label')!)
 wind();render()
 async function startPreview(){
  try{
-  view=await viewer($('#view'),failure,controls)
+  view=await viewer($('#view'),failure,controls,b)
   if(studio.dataset.finish==='bronze')view.finishForm(true)
   failed=false
   for(const el of all('#scene,.controls,.shadow,#viewtop'))el.hidden=false

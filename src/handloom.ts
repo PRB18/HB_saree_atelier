@@ -191,7 +191,10 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    attach(o,role,!air&&o!==fringe)
   })
  }
- let key='',drawing='',knots='0|1'
+ // Retain only the most recent masks per mode. Switching Fabric / On
+ // form needn't regenerate both high-resolution tiles on each click.
+ const masksByView=new Map<boolean,{key:string,masks:T.DataTexture[]}>()
+ let drawing='',knots='0|1'
  function finishForm(bronze:boolean){
   const form=materials.get('plaster')!
   form.color.set(bronze?'#895b39':'#18191a')
@@ -279,20 +282,24 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    uniforms.endpiece.value=map
    drawing=row
   }
-  const next=[onForm,d.fabric,d.motif,d.border,JSON.stringify(d.art)].join('|')
-  if(next!==key){
+  const key=[d.fabric,d.motif,d.border,JSON.stringify(d.art)].join('|')
+  let cached=masksByView.get(onForm)
+  if(cached?.key!==key){
    const masks=patterns(d,uniforms.loom.value.y)
    if(!onForm)masks.forEach(compactMask)
-   ;[uniforms.jacquard,uniforms.selvedge].forEach((slot,i)=>{
-    slot.value?.dispose();slot.value=masks[i];slot.value.anisotropy=maxFilter
-   })
-   key=next
+   for(const mask of masks)mask.anisotropy=maxFilter
+   cached?.masks.forEach(t=>t.dispose())
+   cached={key,masks}
+   masksByView.set(onForm,cached)
   }
+  uniforms.jacquard.value=cached.masks[0]
+  uniforms.selvedge.value=cached.masks[1]
  }
  finishForm(false)
  return {update,finishForm,motion,hanging,fittedSheet,dispose(){
   for(const map of maps)map.dispose()
-  for(const t of [grain,uniforms.endpiece.value,uniforms.jacquard.value,uniforms.selvedge.value])t?.dispose()
+  for(const {masks} of masksByView.values())masks.forEach(t=>t.dispose())
+  grain.dispose();uniforms.endpiece.value?.dispose()
   for(const m of materials.values())m.dispose()
  }}
 }

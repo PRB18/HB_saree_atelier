@@ -50,7 +50,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(480px,38.5vw,665px);
 @media(min-width:370px){#dragHint::after{content:' ·'}}
 .touchHint{display:none}
 @media(pointer:coarse){.wheelHint{display:none}.touchHint{display:inline}}
-.dock{display:flex;align-items:center;padding:3px 6px;gap:2px}
+.dock{display:flex;align-items:center;padding:3px 6px;gap:2px;position:relative}
+#gesture{display:flex;position:absolute;right:0;bottom:calc(100% + 7px);border-radius:24px;padding:3px;background:var(--glass,#fffefaf2);box-shadow:inset 0 0 0 1px var(--gold-edge,#ddd8cb)}
+#gesture button{width:auto;min-width:64px;padding:0 11px;font-size:12px;font-weight:550}
+#gesture button[aria-pressed=true]{background:var(--tint,var(--pine));color:var(--active,white)}
+@media(max-width:900px) and (orientation:portrait){
+ #studio.fitted.expanded #gesture{right:0;bottom:calc(100% + 88px + env(safe-area-inset-bottom))}
+}
 .dock button{width:38px;height:38px;border-radius:50%}
 .dock i{height:19px;margin:0 6px}
 #zoom{min-width:5.5ch;margin-left:6px;text-align:center;font-size:12px;font-weight:540;font-variant-numeric:tabular-nums}

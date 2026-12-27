@@ -15,9 +15,9 @@ Open **Studio** in the lower left to switch between green velvet and ivory, or b
 3. Open **Fitting** to rotate the fixed form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
 4. Use Print / PDF on the fitting page for a sheet with the front view, choices, measurements and client notes. If the print dialog includes browser headers and footers, turn them off to omit the local file path. Long notes can flow onto a second sheet.
 
-Zoom follows the mouse pointer or the midpoint between your fingers. Once zoomed in, drag in any direction to pan. You can also slide two fingers together to move the view. Choose **Reset view** to centre it again.
+Zoom follows the mouse pointer or the midpoint between your fingers. Once zoomed in, select **Pan** to move around the fabric or **Rotate** to turn at the same magnification. Two fingers together always pan while zoomed in. Zooming back to 100% recentres the drape at its current angle. Choose **Reset view** to return to the front.
 
-With the preview focused, use + and − to zoom from 60% to 1200%. The arrow keys rotate and tilt in full view and pan when zoomed in. Space toggles continuous rotation, Home resets the view and Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
+With the preview focused, use + and − to zoom from 60% to 1200%. The arrow keys rotate and tilt in full view. When zoomed in, they follow the selected Pan or Rotate control. Space toggles continuous rotation, Home resets the view and Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
 
 ### Blouse colours
 
@@ -88,7 +88,7 @@ The optional local server listens on 127.0.0.1 port 4173. It serves the site at 
 - `src/index.html` and `src/app.css` provide the layout. Use the built HTML for viewing.
 - `src/studio.ts` prepares the HDR environment and switches lighting between the fitting and the hanging fabric. `src/closeups.ts` renders the detail buttons from the live materials using the same WebGL context.
 - `build.mjs` inlines the models, both WebP backdrops, fonts and bundled script. Third-party licence notices are included in the generated HTML.
-- Run `node tools/atelier.cjs` after building to test both finishes, backdrop colour isolation, close-up updates and full-turn clearance. Use `node tools/flight-motion.cjs` for the initial turn, touch stop and fabric motion.
+- Run `node tools/atelier.cjs` after building to test both finishes, backdrop colour isolation, close-up updates and full-turn clearance. Use `node tools/flight-motion.cjs` for the initial turn, touch stop and fabric motion. Run `node tools/camera.cjs` for interrupting transitions, zoom limits, pinch, mode switches and a complete turn at maximum zoom.
 - `tools/domain.test.mjs` tests units, defaults, validation and summaries. For optional end-to-end testing, install Playwright locally with `npm install --no-save --package-lock=false playwright` and use an installed Chrome browser. Run `node tools/browser.cjs` and `node tools/editor.cjs` after building. It uses synthetic data in isolated contexts and writes screenshots and a test PDF to `qa-output`.
 
 ## Release
