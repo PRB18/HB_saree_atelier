@@ -38,22 +38,26 @@ subprocess.run([os.getenv('PYTHON_BIN','python'),'-I',str(tools/'webp.py'),
                 str(root/'geometry.glb'),str(dest)],check=True)
 
 
+waist_only = '--waist-only' in sys.argv
+
+
 def draco(path):
     data = path.read_bytes()
     size = int.from_bytes(data[12:16],'little')
     g = json.loads(data[20:20+size])
     assert {'KHR_draco_mesh_compression','EXT_texture_webp'}<=set(g['extensionsRequired'])
-    assert len(g['materials'])==(8 if path==dest else 6) and len(g['images'])==2
-    mesh = next(o for o in g['meshes'] if o['name']=='Saree')
+    assert len(g['materials'])==(8 if path==dest or waist_only else 6) and len(g['images'])==2
     def buffer(prim):
         idx = prim['extensions']['KHR_draco_mesh_compression']['bufferView']
         v = g['bufferViews'][idx]
         start = 28+size+v.get('byteOffset',0)
         return data[start:start+v['byteLength']]
-    return [buffer(p) for p in mesh['primitives']]
+    return {m['name']:[buffer(p) for p in m['primitives']] for m in g['meshes']
+            if (m['name']=='Saree') != waist_only}
 
 
-assert draco(root/'Before.glb')==draco(dest), 'The original drape must be byte-identical'
+protected = draco(root/'Before.glb')
+assert len(protected)==(5 if waist_only else 1) and protected==draco(dest), 'Protected geometry changed'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(dest))
 objects = bpy.context.scene.objects

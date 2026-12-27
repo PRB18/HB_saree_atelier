@@ -8,6 +8,19 @@ The configurator embeds the compressed Nivi file directly. In On form and Fittin
 
 For the black and maroon look, load `Nivi-Thread.png` as a linear, repeating Three.js texture with `flipY=false`. Pass it to `setWovenMotif(material, tile, threadHex)` from the same module for each saree slot. Its red, green and blue channels control the field, border and pallu yarns. The live colour remains on `material.color`. Use `setWovenMotif(material, null)` to switch back to plain silk before assigning a conventional colour map. The optional swatch is separate from the neutral GLB. The viewer applies the finish only to models marked `nivi-silk`.
 
+## Levelled back and side tuck
+
+The current fitting uses the scoop blouse below. The return sits 75–83 mm below its 1.318 m hem at stations 150–184. Only the upper outer wrap changes, with the correction easing out under the arm. To reproduce it, take `Nivi.blend` and `Nivi.glb` from `b5af544` as `Before.blend` and `Before.glb` in an empty FIG directory. Use the environment described below and run these steps from the repository root.
+
+```powershell
+blender -b --factory-startup "$env:FIG/Before.blend" --python-exit-code 1 -P tools/hbfall/waist.py
+blender -b --factory-startup "$env:FIG/Fitting.blend" --python-exit-code 1 -P tools/hbfall/occlusion.py
+python tools/hbfall/denoise.py
+blender -b --factory-startup "$env:FIG/Fitting.blend" --python-exit-code 1 -P tools/hbfall/package_blouse.py -- --waist-only
+```
+
+The last command replaces the three Nivi assets after comparing all five non-saree meshes byte for byte and retesting the concealed edge on the decoded model.
+
 ## Scoop blouse and dori
 
 This fitting starts at `b9b58bb` and keeps all three saree Draco buffers unchanged. The hidden upper border is masked only on the fitted chart. The lower hem and the open Fabric view still use the full border. The fitted shell has a level 1.318 m hem, a 1.65 mm facing and independent binding coordinates. The four blouse slots are `blouse_body`, `blouse_trim`, `blouse_embroidery` and `blouse_tassels`. The trim slot also dyes the tie and the tassel caps. Existing Nivi images outside this review document earlier cuts.
