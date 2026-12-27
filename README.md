@@ -6,18 +6,20 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 
 ## Running a consultation
 
-1. Select a fabric, colour, motif, border width and zari finish. The plus sign beside the colour palette opens the system colour picker. Drag the model to inspect the other side. Use the controls to zoom, rotate continuously, pause motion, or expand.
+1. Select a fabric, colour, motif, border width and zari finish. The plus sign beside the colour palette opens the system colour picker. Drag sideways to rotate the preview or up and down to move it. Scroll the mouse wheel or pinch with two fingers to zoom.
 2. Choose **Details** to record blouse and sleeve lengths, then saree length and width in centimetres or inches. The reference cloth is 550 × 115 cm. Client information is optional.
 3. Open **Fitting** to rotate the fixed form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
 4. Use Print / PDF on the fitting page for a sheet with the front view, choices, measurements and client notes. If the print dialog includes browser headers and footers, turn them off to omit the local file path. Long notes can flow onto a second sheet.
 
-Keyboard controls when the preview has focus are Left and Right to rotate, + and − to zoom, Space for continuous rotation, and Home to reset. Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
+Zoom follows the mouse pointer or the midpoint between your fingers. Once zoomed in, drag in any direction to pan. You can also slide two fingers together to move the view. Choose **Reset view** to centre it again.
+
+With the preview focused, use + and − to zoom from 60% to 1200%. The arrow keys rotate and tilt in full view and pan when zoomed in. Space toggles continuous rotation, Home resets the view and Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
 
 ## Motif studio
 
 Select **Browse all 20 motifs** in Design to explore the collection. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
 
-Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. The zoom buttons go up to 500%. Full view returns to normal rotation. Select **On form** to check the fitted silhouette without leaving the design screen.
+Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. **Full view** returns to normal rotation. Select **On form** to check the fitted silhouette without leaving the design screen.
 
 ### Research behind the collection
 
@@ -42,7 +44,7 @@ The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0
 
 ### Fabric view
 
-Drag to orbit both axes. With the canvas focused, use four up or down arrow presses for the top or underside and four right arrow presses for the pallu end. Press Home to reset. Reduced motion starts with the fabric at rest. Press Play to enable movement.
+In full view, hold Shift while dragging vertically with a mouse to tilt the fabric. With the canvas focused, use four up or down arrow presses for the top or underside and four right arrow presses for the pallu end. Press Home to reset. Reduced motion starts with the fabric at rest. Press Play to enable movement.
 
 Round 3 uses the approved Blender coordinates from frame 126 of A2study28, stored in `tools/stage-a2-f126.npy`. The 109 × 24 grid hangs from two grips separated by 4.96 m horizontally, 0.18 m in depth and 0.082 m in height. All four fabrics share this rest shape. The export keeps the original triangulation and adds a 0.32 mm closed skin. It skips mesh filtering, subdivision and secondary solvers. See [the Stage A2 study](tools/STAGE-A2.md) for the simulation.
 

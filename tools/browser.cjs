@@ -1,6 +1,68 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),{resolve}=require('node:path'),{pathToFileURL}=require('node:url'),fs=require('node:fs')
 const url=pathToFileURL(resolve(process.argv[2]||'dist/index.html')).href
 fs.mkdirSync('qa-output',{recursive:true})
+async function checkNavigation(page,mobile){
+ const scene=page.locator('#scene'),box=await scene.boundingBox()
+ const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2)
+ const scroll=await page.evaluate(()=>window.scrollY)
+ const session=mobile?await page.context().newCDPSession(page):null
+ const touch=(type,...points)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
+ const drag=async dy=>{
+  if(mobile){
+   await touch('touchStart',[x,y]);await touch('touchMove',[x,y+dy]);await touch('touchEnd')
+  }else{
+   await page.mouse.move(x,y);await page.mouse.down()
+   await page.mouse.move(x,y+dy,{steps:3});await page.mouse.up()
+  }
+ }
+ // Read the rendered silhouette in CSS pixels to distinguish a pan from a tilt.
+ const bounds=()=>scene.evaluate(async canvas=>{
+  await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))
+  const c=document.createElement('canvas');c.width=canvas.clientWidth;c.height=canvas.clientHeight
+  const ctx=c.getContext('2d');ctx.drawImage(canvas,0,0,c.width,c.height)
+  const pixels=ctx.getImageData(0,0,c.width,c.height).data
+  let top=c.height,bottom=0
+  for(let i=3;i<pixels.length;i+=4)if(pixels[i]>60){
+   const row=Math.floor((i>>2)/c.width)
+   top=Math.min(top,row);bottom=Math.max(bottom,row)
+  }
+  return {top,bottom}
+ })
+ const before=await bounds()
+ assert(before.bottom>before.top)
+ await drag(-16)
+ const moved=await bounds()
+ for(const edge of ['top','bottom'])assert(Math.abs(moved[edge]-before[edge]+16)<3,'drag should move the whole model up')
+ await drag(16)
+ const zoom=async zoomOut=>{
+  if(mobile){
+   const pair=r=>[[x-r,y-30],[x+r,y-30]]
+   await touch('touchStart',...pair(zoomOut?70:60))
+   await touch('touchMove',...pair(zoomOut?60:70))
+   await touch('touchEnd')
+  }else{
+   await page.mouse.move(x,y-30);await page.mouse.wheel(0,zoomOut?85:-85)
+  }
+ }
+ await zoom(false)
+ await page.waitForFunction(()=>parseInt(document.querySelector('#zoom').textContent)>110)
+ const enlarged=await bounds()
+ assert(enlarged.bottom-enlarged.top>before.bottom-before.top)
+ const anchor=y-30-box.y,scale=parseInt(await page.textContent('#zoom'))/100
+ assert(Math.abs(enlarged.top-(anchor+(before.top-anchor)*scale))<4,'zoom should follow the pointer or pinch midpoint')
+ await drag(20)
+ const panned=await bounds()
+ assert(Math.abs(panned.top-enlarged.top-20)<3||Math.abs(panned.bottom-enlarged.bottom-20)<3,'drag while zoomed')
+ await drag(-20)
+ await zoom(true)
+ await page.waitForFunction(()=>document.querySelector('#zoom').textContent==='100%')
+ const restored=await bounds()
+ for(const edge of ['top','bottom'])assert(Math.abs(restored[edge]-before[edge])<3,'inverse zoom should restore the view')
+ assert.equal(await page.evaluate(()=>window.scrollY),scroll)
+ if(session)await session.detach()
+ await scene.press('Home')
+ console.log(mobile?'Pinch and touch pan OK':'Wheel and mouse pan OK')
+}
 ;(async()=>{
 const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-unsafe-swiftshader','--no-first-run','--disable-background-networking']})
 const issues=[]
@@ -53,8 +115,12 @@ for(const mode of ['desktop','mobile','fallback']){
   await page.fill('#custom','#2c4372')
   assert.equal(await page.textContent('#selected'),'#2C4372')
  }
- await act('full');await act('plus')
+ assert.equal(await page.locator('[data-act=plus],[data-act=minus]').count(),0)
+ await checkNavigation(page,mobile)
+ await act('full');await page.locator('#scene').press('=')
  assert.equal(await page.textContent('#zoom'),'120%')
+ await page.keyboard.press('-')
+ assert.equal(await page.textContent('#zoom'),'100%')
  await page.keyboard.press('Escape')
  assert(!await page.isVisible('.expanded'))
  await act('reset')
@@ -82,6 +148,7 @@ for(const mode of ['desktop','mobile','fallback']){
  await click('footer .primary');await fits()
  assert.equal(await page.textContent('#panel h1'),'Virtual fitting')
  await shot(mode+'-dress')
+ await checkNavigation(page,mobile)
  await page.evaluate(()=>{window._calls=0;window._tris=0})
  await page.locator('#scene').focus()
  await page.keyboard.press('ArrowRight');await page.waitForTimeout(120)

@@ -44,12 +44,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(480px,38.5vw,665px);
 #viewtop button:hover,.dock button:hover,.dock button[aria-pressed=true]{color:var(--pine);background:#e2ebe4}
 #viewtop svg,.dock svg{width:18px;height:18px}
 .controls{bottom:28px}
-.hint{display:flex;align-items:center;gap:8px;font-size:13px}
-.hint svg{width:24px;height:24px}
+.hint{display:flex;align-items:center;gap:5px;font-size:13px}
+@media(min-width:370px){#dragHint::after{content:' ·'}}
+.touchHint{display:none}
+@media(pointer:coarse){.wheelHint{display:none}.touchHint{display:inline}}
 .dock{display:flex;align-items:center;padding:3px 6px;gap:2px}
 .dock button{width:38px;height:38px;border-radius:50%}
 .dock i{height:19px;margin:0 6px}
-#zoom{min-width:39px;text-align:center;font-size:12px;font-weight:540}
+#zoom{min-width:5.5ch;margin-left:6px;text-align:center;font-size:12px;font-weight:540;font-variant-numeric:tabular-nums}
 .loading{position:absolute;inset:40% 0 auto;text-align:center;letter-spacing:.2px;color:var(--muted)}
 aside{display:flex;flex-direction:column;min-height:0;min-width:0;border-left:1px solid #ebe9e1}
 #scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d7dad2 transparent;flex:1}
@@ -159,8 +161,8 @@ body:has(.expanded){overflow:hidden}
  #viewtop{top:13px;left:18px;right:14px}.tag{font-size:10px}
  #viewtop button{width:36px;height:36px}
  .controls{bottom:12px;left:17px;right:14px}.dock{padding:2px 4px}
- .dock button{width:33px;height:33px}.dock i{margin:0 3px}#zoom{font-size:11px;min-width:33px}
- .hint{gap:4px;font-size:11px}.hint svg{width:18px}
+ .dock button{width:36px;height:36px}.dock i{margin:0 3px}#zoom{font-size:11px}
+ .hint{gap:4px;font-size:11px}
  aside{border:0}#scroll{overflow:visible}
  #panel{padding-top:25px;padding-bottom:12px}
  h1{font-size:36px}
@@ -180,7 +182,7 @@ body:has(.expanded){overflow:hidden}
  .options button{font-size:11.5px} .extra .segment button{padding:0 4px;font-size:12px}
  #studio{height:clamp(300px,39dvh,390px)}
 }
-@media(max-width:369px){.hint,nav>i{display:none}.controls{justify-content:center}nav button{font-size:11px}.palette{gap:7px}.options{gap:6px}.options button{font-size:10.5px}.brand{font-size:19px}}
+@media(max-width:369px){.hint{display:block;font-size:10px}.hint #dragHint{display:block}nav>i{display:none}nav button{font-size:11px}.palette{gap:7px}.options{gap:6px}.options button{font-size:10.5px}.brand{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{
  body>*:not(#paper){display:none!important}
@@ -282,7 +284,6 @@ body:has(.expanded){overflow:hidden}
 #studio.zoomed .dock,#studio.zoomed #viewtop button:not([aria-pressed=true]){background:#fffefaf2}
 @media(max-width:450px){
  #studio.zoomed .hint{font-size:10px;gap:3px;padding:4px 8px}
- #studio.zoomed .hint svg{width:15px}
  #studio.zoomed .tag{font-size:9px;padding:8px;gap:4px}
 }
 @media(max-width:900px) and (min-height:681px){

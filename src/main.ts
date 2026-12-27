@@ -11,10 +11,9 @@ const all=(s:string)=>Array.from(document.querySelectorAll<HTMLElement>(s))
 const icons:Record<string,string>={
  bookmark:'M6 4Q6 3 7 3H17Q18 3 18 4V21L12 17L6 21Z',new:'M5 12H19M12 5V19',
  cube:'M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22M8 4L16.7 9',
- orbit:'M5 8C-2 11 1 17 12 17S26 11 19 8M12 5V12M9 14L12 17L9 20',
  expand:'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15',
  shrink:'M4 9H9V4M15 4V9H20M20 15H15V20M9 20V15H4',
- minus:'M5 12H19',plus:'M5 12H19M12 5V19',
+ plus:'M5 12H19M12 5V19',
  spin:'M4 9C-1 12 3 17 12 17S25 12 20 9M9 14L12 17L9 20M9 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
  reset:'M3 5V10H8M3.8 9A8.4 8.4 0 1 1 4 16',
  arrow:'M3 12H21M15 6L21 12L15 18',back:'M21 12H3M9 6L3 12L9 18',down:'M5 9L12 16L19 9',close:'M5 5L19 19M19 5L5 19',
@@ -40,8 +39,6 @@ function wind(){titleButton('pause',airOn?'Pause fabric motion':'Resume fabric m
 function controls(z:number,spin:boolean){
  $('#zoom').textContent=Math.round(z*100)+'%'
  $('[data-act=spin]').setAttribute('aria-pressed',String(spin))
- $<HTMLButtonElement>('[data-act=minus]').disabled=z<=.6
- $<HTMLButtonElement>('[data-act=plus]').disabled=z>=12
 }
 function fallback(){
  if(failed){const el=$('#static');el.innerHTML=''

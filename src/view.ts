@@ -32,9 +32,16 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  let fit=false,disposing=false,active=true,zoom=1,theta=0,tilt=0,spin=fabricSpin,frame=0,last=0,dirty=true
  let detail=false,panX=0,panY=0
  const detailButton=document.querySelector<HTMLButtonElement>('[data-act=detail]')!
- const hint=document.querySelector<HTMLElement>('.hint')!
+ const hint=document.querySelector<HTMLElement>('#dragHint')!
  const presets=document.querySelector<HTMLSelectElement>('#preset')!
  let targetZoom=1,orbitX=0,orbitY=0
+ function panning(){return detail||Math.round(targetZoom*100)>100}
+ function controls(){
+   const move=panning(),label=move?'Drag to pan':'↔ Rotate · ↕ Move'
+   if(hint.textContent!==label)hint.textContent=label
+   canvas.style.cursor=move?'move':''
+   notify(targetZoom,spin)
+ }
  let glide:{at:number,x:number,y:number,z:number,angle:number,pitch:number}|undefined
  function focusDetail(value:boolean,view=value?'detail':'full',animate=false){
    glide=animate&&!reduced.matches?{at:performance.now(),x:panX,y:panY,z:zoom,angle:theta,pitch:tilt}:undefined
@@ -64,14 +71,13 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    }
    detailButton.setAttribute('aria-pressed',String(detail))
    detailButton.querySelector('span')!.textContent=detail?'Full view':'Detail'
-   hint.lastChild!.textContent=detail?'Drag to pan':'Drag to rotate'
-   canvas.style.cursor=detail?'move':''
-   notify(targetZoom,spin)
+   controls()
  }
  let autoWind=!reduced.matches
  if(autoWind)textile.hanging.lift()
  let ratio=1
  const shadow=el.querySelector<HTMLElement>('.shadow')!
+ function verticalOffset(){return el.clientHeight<550&&fit&&!detail ? .018 : 0}
  function project(progress=performance.now()){
    const compact=el.clientHeight<550
    const remain=glide&&!reduced.matches?1-T.MathUtils.smoothstep(progress-glide.at,0,520):0
@@ -87,11 +93,12 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    const vertical=1.91*Math.abs(Math.cos(pitch))+depth*Math.abs(Math.sin(pitch))
    const open=detail&&!glide?Math.max(2.22,6.04/ratio):Math.max(compact?2.48:2.22,across/ratio,vertical)
    const span=(fit?Math.max(radius*(compact?1.45:1.208),radius*.71/ratio):open)/mag
-   const offset=compact&&fit?.018:0
+   const offset=verticalOffset()
    camera.position.x=panX+(glide?.x??0)*remain
-   camera.position.y=panY+(glide?.y??0)*remain-(detail?0:offset*span)
+   camera.position.y=panY+(glide?.y??0)*remain-offset*span
    camera.top=span/2;camera.bottom=-span/2;camera.right=span*ratio/2;camera.left=-camera.right;camera.updateProjectionMatrix()
-   shadow.style.top=(fit?49.2+offset*100+50*radius/span:50+108/span)+'%'
+   shadow.style.left=50-100*panX/(span*ratio)+'%'
+   shadow.style.top=(fit?49.2+offset*100+50*radius/span:50+108/span)+100*panY/span+'%'
    shadow.style.transform='translateX(-50%) scale('+zoom+')'
    shadow.style.opacity=zoom>1.17?'0':fit?'.63':'.38'
    el.parentElement!.classList.toggle('zoomed',zoom>1.17)
@@ -160,47 +167,92 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    }
    if(kind==='spin'){if(detail)focusDetail(false);spin=!spin}
    if(kind==='reset'){spin=false;theta=tilt=0;if(!fit)textile.hanging.rest();focusDetail(false)}
-   if(detail&&['left','right','up','down'].includes(kind)){
+   if(panning()&&['left','right','up','down'].includes(kind)){
      pan((kind==='left'?1:kind==='right'?-1:0)*64,(kind==='up'?1:kind==='down'?-1:0)*64)
    }else if(kind==='left'||kind==='right'){spin=false;theta+=(kind==='right'?1:-1)*Math.PI/8}
    else if(kind==='up'||kind==='down'){spin=false;tilt+=(kind==='up'?1:-1)*Math.PI/8;if(fit)tilt=clamp(tilt,-.54,.58)}
-   if(!fit&&autoWind&&!detail&&['left','right','up','down'].includes(kind))
+   if(!fit&&autoWind&&!panning()&&['left','right','up','down'].includes(kind))
     textile.hanging.advance(0,theta-beforeYaw,tilt-beforeTilt)
    if(kind==='pause'){
     autoWind=!autoWind
     if(!autoWind)textile.motion.rest()
     else if(!fit)textile.hanging.lift()
    }
-   project();notify(targetZoom,spin);invalidate()
+   project();controls();invalidate()
    return autoWind
  }
- function pan(x:number,y:number){
-   const scale=(camera.top-camera.bottom)/canvas.clientHeight
-   const half=fit?radius/2:.52
+ function pan(x:number,y:number,scale=(camera.top-camera.bottom)/canvas.clientHeight){
+   const half=fit?radius/2:Math.max(.52,scale*canvas.clientHeight*.32)
    // At macro zoom leave room for both the knot line and the endpiece.
-   panX=clamp(panX-x*scale,fit?-.50:Math.min(-2.39,-2.67+camera.right),fit?.5:2.70)
+   panX=clamp(panX-x*scale,fit?-.50:Math.min(-2.39,-2.67+scale*canvas.clientWidth/2),fit?.5:2.70)
    panY=clamp(panY+y*scale,-half,half)
    project()
  }
  const abort=new AbortController();const opts={signal:abort.signal}
  presets.addEventListener('change',()=>{focusDetail(presets.value!=='full',presets.value,true);project();invalidate()},opts)
- let drag:{x:number;y:number;id:number}|undefined
- canvas.addEventListener('pointerdown',e=>{if(drag)return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId};spin=false;notify(zoom,false)},opts)
- canvas.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.id)return
-  if(detail)pan(e.clientX-drag.x,e.clientY-drag.y)
-  else {orbitX+=(e.clientX-drag.x)*5.4/canvas.clientWidth;orbitY+=(e.clientY-drag.y)*(fit?.005:5.4/canvas.clientHeight)}
-  drag.x=e.clientX;drag.y=e.clientY;invalidate()
+ // Scale about the old cursor or pinch midpoint, then follow its movement.
+ // The orthographic camera uses one world-units-per-pixel scale for both axes.
+ function zoomAt(factor:number,x:number,y:number,dx=0,dy=0){
+  spin=false;orbitX=orbitY=0
+  if(glide){glide=undefined;project()}
+  const next=clamp(zoom*factor,.6,12),change=next/zoom
+  const exitDetail=detail&&next<=1
+  if(exitDetail)focusDetail(false)
+  zoom=targetZoom=next
+  if(exitDetail)project()
+  else{
+   const rect=canvas.getBoundingClientRect()
+   const scale=(camera.top-camera.bottom)/rect.height/change
+   const ax=x-rect.left-rect.width/2,ay=y-rect.top-rect.height*(.5-verticalOffset())
+   pan(dx-ax*(change-1),dy-ay*(change-1),scale)
+  }
+  controls();invalidate()
+ }
+ canvas.addEventListener('wheel',e=>{
+  if(!e.deltaY)return
+  e.preventDefault()
+  const unit=e.deltaMode===WheelEvent.DOM_DELTA_LINE?16:e.deltaMode===WheelEvent.DOM_DELTA_PAGE?canvas.clientHeight:1
+  const amount=e.deltaY*unit*(e.ctrlKey ? .01 : .0018)
+  zoomAt(Math.exp(-clamp(amount,-.6,.6)),e.clientX,e.clientY)
+ },{...opts,passive:false})
+ const pointers=new Map<number,PointerEvent>()
+ canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0||pointers.size>=2)return
+  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e)
+  spin=false;controls()
  },opts)
- canvas.addEventListener('lostpointercapture',()=>{drag=undefined},opts)
+ canvas.addEventListener('pointermove',e=>{
+  const previous=pointers.get(e.pointerId)
+  if(!previous)return
+  pointers.set(e.pointerId,e)
+  const dx=e.clientX-previous.clientX,dy=e.clientY-previous.clientY
+  if(pointers.size===2){
+   const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId)!
+   const distance=(p:PointerEvent)=>Math.max(8,Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY))
+   zoomAt(distance(e)/distance(previous),(previous.clientX+other.clientX)/2,(previous.clientY+other.clientY)/2,dx/2,dy/2)
+   return
+  }
+  if(panning())pan(dx,dy)
+  else{
+   orbitX+=dx*5.4/canvas.clientWidth
+   if(e.shiftKey)orbitY+=dy*(fit ? .005 : 5.4/canvas.clientHeight)
+   else if(dy)pan(0,dy)
+  }
+  invalidate()
+ },opts)
+ function release(e:PointerEvent){pointers.delete(e.pointerId)}
+ canvas.addEventListener('pointerup',release,opts)
+ canvas.addEventListener('pointercancel',release,opts)
+ canvas.addEventListener('lostpointercapture',release,opts)
+ window.addEventListener('blur',()=>pointers.clear(),opts)
  canvas.addEventListener('keydown',e=>{const a=({ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'plus','=':'plus','-':'minus',Home:'reset',' ':'spin'} as Record<string,string>)[e.key];if(a){e.preventDefault();action(a)}},opts)
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();active=false;failed()},opts)
  const io=new IntersectionObserver(([entry])=>{active=entry.isIntersecting;last=0;invalidate()});io.observe(el)
  const ro=new ResizeObserver(resize);ro.observe(el)
  document.addEventListener('visibilitychange',()=>{last=0;invalidate()},opts)
- reduced.addEventListener('change',()=>{autoWind=!reduced.matches;textile.motion.rest();textile.hanging.rest();fabricSpin=spin=false;notify(zoom,false);invalidate()},opts)
+ reduced.addEventListener('change',()=>{autoWind=!reduced.matches;textile.motion.rest();textile.hanging.rest();fabricSpin=spin=false;controls();invalidate()},opts)
  camera.position.set(0,0,7);camera.lookAt(0,0,0);resize()
- notify(targetZoom,spin)
+ controls()
  function dispose(){
   disposing=true;abort.abort();cancelAnimationFrame(frame);io.disconnect();ro.disconnect()
   stage.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()})
