@@ -11,10 +11,10 @@ import {fitCloth} from './fitted-cloth'
 
 // Ordered as in domain.ts. Opacity affects free layers only, never the lining.
 const fabrics=[
- {rough:.405,sheen:.37,aniso:.39,grain:.19,veil:0,wind:.79,spacing:.170},
- {rough:.37,sheen:.44,aniso:.48,grain:.16,veil:0,wind:.56,spacing:.176},
- {rough:.57,sheen:.21,aniso:.24,grain:.25,veil:.145,wind:1.16,spacing:.158},
- {rough:.49,sheen:.25,aniso:.30,grain:.20,veil:.31,wind:1.37,spacing:.191}
+ {rough:.43,sheen:.48,aniso:.52,grain:.21,veil:0,wind:.79,spacing:.142},
+ {rough:.325,sheen:.30,aniso:.60,grain:.32,veil:0,wind:.56,spacing:.156},
+ {rough:.64,sheen:.21,aniso:.22,grain:.38,veil:.225,wind:1.16,spacing:.146},
+ {rough:.415,sheen:.54,aniso:.32,grain:.15,veil:.36,wind:1.37,spacing:.168}
 ]
 type Role='flight'|'saree'|'blouse'|'collar'|'seam'|'fringe'|'train'|'plaster'
 // The open sheet uses half-size GPU storage for live masks. Keep the fitted
@@ -41,7 +41,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   yarnMap:{value:grain},
   endpiece:{value:null as T.Texture|null},rowHeight:{value:0},
   knotDye:{value:new T.Color()},silkEnds:{value:0},
-  metalDye:{value:new T.Color()},loom:{value:new T.Vector4()},finish:{value:new T.Vector3()}
+  fabricId:{value:0},metalDye:{value:new T.Color()},loom:{value:new T.Vector4()},finish:{value:new T.Vector3()}
  }
  const materials=new Map<Role,T.MeshPhysicalMaterial>()
  function make(role:Role){
@@ -113,7 +113,9 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        vec3 source=normalize(vec3(-.42,.68,.78)+vec3(0.,0.,1.));
        float fleck=pow(max(0.,dot(normal,source)),94.);
        outgoingLight*=hbOcclusion;
-       outgoingLight+=metalDye*spark*wire*(.51+3.4*fleck)*(1.-.76*reverseFace);
+       // A soft key reflects along the raised picks on both models.
+       float broad=pow(max(0.,dot(normal,source)),8.);
+       outgoingLight+=metalDye*wire*(.105+.26*broad+spark*(.22+1.25*fleck))*(1.-.76*reverseFace);
       #endif
       outgoingLight*=mix(.075,1.,pow(clamp(hbAO,0.,1.),1.74));
       #include <opaque_fragment>`)
@@ -166,7 +168,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
   const tint=uniforms.metalDye.value
   tint.copy(d.zari===3?colour.clone().lerp(new T.Color('#faf8ef'),.19):
-   new T.Color(['#edbd68','#dde1e3','#eb9d71','','#bd853f'][d.zari]))
+   new T.Color(['#ffd580','#eef0f5','#eb9d71','','#bd853f'][d.zari]))
   const e=d.edge??defaultEdge,shape=chart(d.border,d.pallu??0,e)
   uniforms.rowHeight.value=shape.height/1000
   uniforms.knotDye.value.copy(e.match===1?colour:e.match===2?new T.Color(e.contrast):tint)
@@ -186,7 +188,8 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   }
   knots=style
   uniforms.loom.value.set(shape.rail/1000,f.spacing*(d.art?.spacing??100)/100,f.grain,f.veil)
-  uniforms.finish.value.set(d.zari===3?.14:.79,d.blouse??0,d.zari===4?1:0)
+  uniforms.fabricId.value=d.fabric
+  uniforms.finish.value.set(d.zari===3?.065:d.zari===4?.85:1,d.blouse??0,d.zari===4?1:0)
   motion.setFabric(f.wind);hanging.setFabric(f.wind)
   for(const [part,m] of materials){
    if(part==='plaster')continue
@@ -202,12 +205,17 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     m.sheenColor.copy(colour).lerp(new T.Color('#ede8e2'),velvet?.10:.04)
     m.anisotropy=velvet?.13:.29
    }
+   if(part==='saree'){
+    m.specularIntensity=[.38,.55,.24,.51][d.fabric]
+    m.sheenRoughness=[.56,.47,.77,.39][d.fabric]
+    m.sheenColor.copy(colour).lerp(new T.Color('#f7eddf'),[.12,.07,.26,.34][d.fabric])
+   }
    if(part==='flight'||part==='fringe'){
     m.specularIntensity=.16
     m.roughness=f.rough+.125
     m.sheen=f.sheen*1.18
     m.sheenRoughness=.72
-    m.anisotropy=f.aniso*1.55
+    m.anisotropy=f.aniso*1.45
     m.sheenColor.copy(colour).lerp(new T.Color('#f8edd8'),.09)
    }
    if(part==='fringe'||part==='train'){

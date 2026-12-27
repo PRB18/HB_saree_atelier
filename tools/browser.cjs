@@ -36,16 +36,17 @@ async function checkNavigation(page,mobile){
  await drag(16)
  const zoom=async zoomOut=>{
   if(mobile){
+   // Stay inside the new 5% margins so the anchor remains measurable.
    const pair=r=>[[x-r,y-30],[x+r,y-30]]
-   await touch('touchStart',...pair(zoomOut?70:60))
-   await touch('touchMove',...pair(zoomOut?60:70))
+   await touch('touchStart',...pair(zoomOut?64:60))
+   await touch('touchMove',...pair(zoomOut?60:64))
    await touch('touchEnd')
   }else{
-   await page.mouse.move(x,y-30);await page.mouse.wheel(0,zoomOut?85:-85)
+   await page.mouse.move(x,y-30);await page.mouse.wheel(0,zoomOut?33:-33)
   }
  }
  await zoom(false)
- await page.waitForFunction(()=>parseInt(document.querySelector('#zoom').textContent)>110)
+ await page.waitForFunction(()=>parseInt(document.querySelector('#zoom').textContent)>104)
  const enlarged=await bounds()
  assert(enlarged.bottom-enlarged.top>before.bottom-before.top)
  const anchor=y-30-box.y,scale=parseInt(await page.textContent('#zoom'))/100

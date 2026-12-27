@@ -12,9 +12,9 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
    const x=2*Math.sin((lon-az)/2)/sx,y=(lat-el)/sy
    return Math.exp(-x*x*x*x-y*y*y*y)
   }
-  const ceiling=.105+.052*Math.sin(lat)+1.15*card(.3,1.33,1.6,.46)
-  const key=3.15*card(2.44,.53,.31,.61)+3.55*card(1.919,.12,.156,.67),fill=1.75*card(.65,.10,.24,.74)
-  const edge=4.7*card(-.49,.37,.24,.71)+1.6*card(-2.39,.27,.28,.84)
+  const ceiling=.083+.04*Math.sin(lat)+.83*card(.3,1.33,1.6,.46)
+  const key=3.65*card(2.53,.59,.47,.72)+1.85*card(1.99,.12,.29,.74),fill=.86*card(.65,.10,.30,.84)
+  const edge=3.52*card(-.59,.37,.33,.86)+1.12*card(-2.39,.27,.32,.84)
   const l=4*(j*w+i)
   pixels[l]=half(ceiling+key+fill+.93*edge)
   pixels[l+1]=half(ceiling+.985*key+fill+.975*edge)
@@ -26,7 +26,7 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
  const pmrem=new T.PMREMGenerator(renderer)
  const env=pmrem.fromEquirectangular(hdr)
  scene.environment=env.texture;pmrem.dispose();hdr.dispose()
- for(const [x,y,z,power] of [[-3.4,4.1,4.7,1.7],[3.8,1.2,-2.9,1.56],[3,1.8,3.1,.175]]){
+ for(const [x,y,z,power] of [[-4.7,3.5,3.8,1.42],[3.5,2.1,-3.4,1.02],[2,1,4,.14]]){
   const light=new T.DirectionalLight(0xffffff,power);light.position.set(x,y,z);scene.add(light)
  }
  return ()=>{scene.environment=null;env.dispose()}

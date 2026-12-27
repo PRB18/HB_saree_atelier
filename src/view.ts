@@ -77,7 +77,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  if(autoWind)textile.hanging.lift()
  let ratio=1
  const shadow=el.querySelector<HTMLElement>('.shadow')!
- function verticalOffset(){return el.clientHeight<550&&fit&&!detail ? .018 : 0}
+ function verticalOffset(){return el.clientHeight<550&&fit&&!detail ? .007 : 0}
  function project(progress=performance.now()){
    const compact=el.clientHeight<550
    const remain=glide&&!reduced.matches?1-T.MathUtils.smoothstep(progress-glide.at,0,520):0
@@ -92,7 +92,9 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    const depth=Math.hypot(6.04*z,1.97*x)+1.02*z*x
    const vertical=1.91*Math.abs(Math.cos(pitch))+depth*Math.abs(Math.sin(pitch))
    const open=detail&&!glide?Math.max(2.22,6.04/ratio):Math.max(compact?2.48:2.22,across/ratio,vertical)
-   const span=(fit?Math.max(radius*(compact?1.45:1.208),radius*.71/ratio):open)/mag
+   // The posed figure (including the tilted train) projects at ~1.007
+   // times its height. Retain lateral clearance through a full orbit.
+   const span=(fit?Math.max(radius*1.119,radius*.71/ratio):open)/mag
    const offset=verticalOffset()
    camera.position.x=panX+(glide?.x??0)*remain
    camera.position.y=panY+(glide?.y??0)*remain-offset*span

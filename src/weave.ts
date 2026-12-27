@@ -215,16 +215,17 @@ export function patterns(d:Design,spacing:number){
    if((i+j)%2===0||grid){
     m.save();m.translate(128+i*256,128+j*256)
     m.scale(unit/xStep,unit/yStep)
-    printTile(m,stamp,d,0,0,Math.min(fit,[102,111,97,103][k]))
+    printTile(m,stamp,d,0,0,Math.min(fit,[76,79,65,68][k]))
     m.restore()
    }
   }
-  if(d.art?.repeat==='Trellis'||(!d.art&&k===1))for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+  if(d.art?.repeat==='Trellis')for(let j=0;j<2;j++)for(let i=0;i<2;i++){
     let x=128+i*256,y=128+j*256
     m.strokeStyle='#888';m.lineWidth=2;path(m,'M'+x+' '+(y-128)+'l128 128 -128 128 -128 -128Z')
     if(i!==j)flower(m,x,y,.76)
   }
-  if(k===0)for(let i=0;i<4;i++)for(let j=0;j<4;j++){m.fillStyle='#ccc';dot(m,64+128*i,64+128*j,3)}
+  // The offset repeat carries a single tiny satellite between Butis.
+  if(k===0&&!d.art)for(const x of [128,384])dot(m,x,512-x,2.35)
  }
  b.fillStyle='#fff'
  for(const [y,h] of [[0,7],[10,3],[16,15],[38,3],[46,4],[177,6],[187,2],[194,26],[225,3]]){

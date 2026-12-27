@@ -7,6 +7,7 @@ attribute vec2 contact;
 #ifdef HB_SAREE
  attribute vec2 loomUV;
  varying vec2 fittedMetres;
+ varying float formHeight;
 #endif
 varying vec2 hbMetres;
 varying float hbAO,hbReverse;
@@ -23,6 +24,7 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  hbMetres=uv;
  #ifdef HB_SAREE
   fittedMetres=loomUV*vec2(5.5,2.2);
+  formHeight=p.y;
  #elif defined(HB_BLOUSE)
   hbMetres*=1.22;
  #elif defined(HB_COLLAR)
@@ -65,6 +67,7 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
 export const silkPixel=`
 #ifdef HB_SAREE
  varying vec2 fittedMetres;
+ varying float formHeight;
 #endif
 #ifdef HB_FLIGHT
  varying vec3 studioPoint;
@@ -80,7 +83,7 @@ export const silkPixel=`
 varying float hbAO,hbReverse;
 varying vec2 hbMetres;
 uniform sampler2D jacquard,selvedge,yarnMap,endpiece;
-uniform float rowHeight,silkEnds;
+uniform float rowHeight,silkEnds,fabricId;
 uniform vec3 knotDye;
 const float endWidth=${panelMM/1000};
 uniform vec3 metalDye,finish;
@@ -89,7 +92,7 @@ float alloy,wire,reverseFace,roughMap,spark,hbOcclusion;
 vec2 relief;
 float clothRoughness(float base){
  #if defined(HB_FLIGHT) || defined(HB_SAREE)
-  return clamp(mix(base,.345+.064*finish.z,wire)+.12*reverseFace+.25*(roughMap-.52),.22,.85);
+  return clamp(mix(base,.385+.08*finish.z,wire)+.12*reverseFace+.22*(roughMap-.52),.29,.86);
  #endif
  return clamp(mix(base,.326,wire)+.12*reverseFace+.175*(roughMap-.52),.23,.84);
 }
@@ -160,7 +163,11 @@ void surface(inout vec4 dye){
   line=exposed*(1.-smoothstep(.001-fw,.0025+fw,edge));
   float sheer=loom.w*(1.-rim)*(1.-pallu*.72)*(1.-stamp.b);
   #ifdef HB_SAREE
-   sheer*=.7*(1.-smoothstep(.86,1.32,p.x));
+   // Allow the original layers to show through the shoulder and free
+   // pallu. Keep the tucked, lined lower skirt opaque.
+   float hanging=1.-smoothstep(1.05,1.60,p.x);
+   float shoulderVeil=.42*smoothstep(1.30,1.53,formHeight);
+   sheer*=mix(shoulderVeil,1.,hanging);
   #endif
   dye.a=1.-sheer;
  #elif defined(HB_COLLAR)
@@ -210,6 +217,28 @@ void surface(inout vec4 dye){
   float pickWave=sin(3141.593*p.y+.52*spun)*(1.-smoothstep(.00045,.0018,footprint.y));
   float warpWave=cos(3926.991*p.x)*(1.-smoothstep(.00035,.0014,footprint.x));
   slub=slub*.57+.19*spun+.12*crossYarn+.034*warpWave+.025*pickWave;
+  // Dense warp floats, ribbed mulberry silk, cotton-silk slubs and
+  // open plain weave. All four stay registered to the same cloth UV.
+  float thread=1.-smoothstep(.0007,.00185,max(footprint.x,footprint.y));
+  float slubs=fibreNoise(p*vec2(31.,385.))*(1.-smoothstep(.0015,.0045,footprint.y));
+  float rib=sin(1633.63*p.y+.61*slubs)*thread;
+  float grid=(cos(2380.*p.x)+cos(2380.*p.y))*thread;
+  if(fabricId<.5){
+   fibre*=.93+.08*slubs;
+   relief.y+=.024*rib;
+  }else if(fabricId<1.5){
+   fibre*=.74+.064*rib+.045*crossYarn;
+   relief.y+=.115*rib;
+   roughMap+=.145*rib;
+  }else if(fabricId<2.5){
+   fibre=mix(fibre,sqrt(fibre),.13)*(.96+.22*slubs+.032*grid);
+   relief+=vec2(.05*grid,.10*slubs);
+   roughMap+=.23*slubs;
+  }else{
+   fibre=mix(fibre,sqrt(fibre),.21)*(1.+.068*grid);
+   relief+=vec2(.044*grid,-.034*grid);
+   roughMap-=.056*grid;
+  }
   // Longer, duller return floats break up the gold on the back.
   float floats=cos(1478.4*p.y+1.7*crossYarn)*(1.-smoothstep(.001,.004,footprint.y));
   wire=mask*mix(1.,.52+.21*floats+.10*spun,reverseFace);
@@ -220,7 +249,7 @@ void surface(inout vec4 dye){
   roughMap+=wire*(.32*wrap-.41*spun)+.17*crossYarn+.13*pickWave-.16*spun;
   relief=relief*.74+vec2(.041*warpWave+.019*crossYarn,.054*pickWave+.05*reverseFace*floats)
     +wire*vec2(.064*crossYarn,.103*wrap+.056*spun);
-  zari*=.86+.19*wrap+.37*spun-.13*reverseFace;
+  zari*=.98+.13*wrap+.30*spun-.13*reverseFace;
   fibre*=1.+reverseFace*(.06*floats+.04*crossYarn);
   // A wrapped weft follows the over-under pattern. Raised sections have
   // cylindrical crowns, dark grooves and sporadic bright foil facets.
@@ -235,12 +264,12 @@ void surface(inout vec4 dye){
   float strand=mix(1.,.55,reverseFace);
   float bind=smoothstep(.59,1.,ties)*metalDetail;
   float flank=length(stamp.rg-.502);
-  relief+=wire*strand*vec2(.28*foil*resolve+.22*bind,.44*tuck*(1.-.53*bind));
+  relief+=wire*strand*vec2(.18*foil*resolve+.16*bind,.28*tuck*(1.-.53*bind));
   roughMap+=wire*strand*(.24*bind-.19*crown-.55*foil*resolve);
   float gleam=smoothstep(.23,.52,foil+.21*crown-.07*bind);
   spark=gleam*resolve*(.76+.65*crown)*(1.-.41*finish.z);
   float patina=fibreNoise(p*vec2(38.,144.))*(1.-smoothstep(.001,.003,footprint.y));
-  zari*=max(.13,.88+.31*crown-.34*bind+(.45*foil+.45*lane)*metalDetail+
+  zari*=max(.13,.96+.23*crown-.28*bind+(.32*foil+.32*lane)*metalDetail+
        (.2+.53*finish.z)*patina);
   float shoulder=dot(stamp.rg-.502,vec2(-.69,-.72))*resolve*strand;
   float shadeRoll=clamp(.76+1.5*shoulder+.31*crown-.24*bind+.3*lane*metalDetail,.14,1.34);

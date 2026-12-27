@@ -102,7 +102,7 @@ def shell(skin):
         # A shallow centre dip between two curved lobes, blending to the
         # higher back via the shoulder. Leave the pallu on its original pin.
         r = abs(x-3)
-        front = 1577 - 36*np.exp(-(r/21)**2) - 25*(r/70)**2 + 117*(r/102)**8
+        front = 1577 - 34*np.exp(-(r/24)**2) - 23*(r/69)**2 + 117*(r/105)**6
         back = 1611 + 52*(abs(x-3)/101)**3
         opening = front + (back-front)*smooth((y+63)/96)
         cuts = [z-1318,
@@ -206,6 +206,8 @@ def porcelain():
     soften(n,t,np.full(len(p),.54),5)
     p -= unit(n)*inset[:,None]
     soften(p,t,np.full(len(p),.36),3)
+    elbow = smooth((87-np.abs(z-1325))/42)*smooth((x-138)/45)
+    soften(p,t,.36*elbow,7)
     parts = sorted(pieces(*model('Neck cap and hands')),key=lambda s:s[0][:,0].mean())
     for loop,(q,f) in zip((left,neck,right),parts):
         if loop is neck:
@@ -213,6 +215,10 @@ def porcelain():
         elif loop is left:
             # Remove the old cuff registration groove above the hand.
             q,f = cut(q,f,1092-q[:,2])
+            # The captured hand has a 4 mm step where the original
+            # cuff stopped. Fair it locally without moving the fingers.
+            weight = smooth((23-abs(q[:,2]-1060))/15)
+            soften(q,f,.45*weight,24)
         edge, = rings(f)
         b = edge[::-1]+len(p)
         t = np.vstack([t,f+len(p)])
