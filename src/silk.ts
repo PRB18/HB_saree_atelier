@@ -4,6 +4,10 @@ import {swingShader} from './suspension'
 // Y packs the side of the sheet and the artist-defined release weight.
 export const grainVertex=swingShader+`
 attribute vec2 contact;
+#ifdef HB_SAREE
+ attribute vec2 loomUV;
+ varying vec2 fittedMetres;
+#endif
 varying vec2 hbMetres;
 varying float hbAO,hbReverse;
 #ifdef HB_FLIGHT
@@ -17,6 +21,12 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  hbReverse=step(.5,contact.y);
  float freePart=clamp((contact.y-.64*hbReverse)/.36,0.,1.);
  hbMetres=uv;
+ #ifdef HB_SAREE
+  fittedMetres=loomUV*vec2(5.5,2.2);
+ #elif defined(HB_BLOUSE)
+  // The fitted blouse has packed UV islands, not a metre-wide panel.
+  hbMetres*=2.65;
+ #endif
  #if defined(HB_FLIGHT) || defined(HB_SAREE)
   hbMetres*=vec2(5.5,1.15);
  #endif
@@ -51,6 +61,9 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
 }
 `
 export const silkPixel=`
+#ifdef HB_SAREE
+ varying vec2 fittedMetres;
+#endif
 #ifdef HB_FLIGHT
  varying vec3 studioPoint;
 #endif
@@ -101,7 +114,11 @@ void surface(inout vec4 dye){
   vec2 q=p+drift*.00078*resolve;
   vec2 usable=vec2(5.5-endWidth,1.15-2.*loom.x);
   vec2 repeatCount=max(vec2(1.),floor(usable*2./loom.y+.5))*.5;
-  vec4 body=texture2D(jacquard,(q-vec2(endWidth,loom.x))*repeatCount/usable);
+  #ifdef HB_SAREE
+   vec4 body=texture2D(jacquard,(fittedMetres+drift*.00078*resolve)/loom.y);
+  #else
+   vec4 body=texture2D(jacquard,(q-vec2(endWidth,loom.x))*repeatCount/usable);
+  #endif
   float repeats=floor(5.5/(1.5*loom.x)+.5);
   vec4 border=texture2D(selvedge,vec2(q.x*repeats/5.5,min(q.y,1.15-q.y)/loom.x));
   border.g=mix(border.g,1.-border.g,step(.575,p.y));
@@ -140,7 +157,8 @@ void surface(inout vec4 dye){
  #elif defined(HB_BLOUSE) || defined(HB_COLLAR)
   vec4 embroidery=texture2D(jacquard,p/(loom.y*.72));
   vec4 band=texture2D(selvedge,vec2(p.x/.087,p.y/.053));
-  float cuff=1.-smoothstep(.043,.045,p.y);
+  // Nivi supplies the cuffs and stand together in the blouse_trim slot.
+  float cuff=0.;
   #ifdef HB_COLLAR
    cuff=1.;
    band=texture2D(selvedge,vec2(p.x/.078,(p.y+.022)/.055));

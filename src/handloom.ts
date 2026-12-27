@@ -7,6 +7,7 @@ import {inertia} from './wind'
 import {kuchu} from './kuchu'
 import {chart,defaultEdge} from './edge'
 import {panelMap} from './brocade'
+import {fitCloth} from './fitted-cloth'
 
 // Ordered as in domain.ts. Opacity affects free layers only, never the lining.
 const fabrics=[
@@ -48,7 +49,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    specularIntensity:.59,envMapIntensity:.81,dithering:true})
   const plaster=role==='plaster'
   if(plaster){
-   mat.color.set('#343637');mat.roughness=.89;mat.specularIntensity=.125
+   mat.color.set('#e1d9ce');mat.roughness=.89;mat.specularIntensity=.125
   }else{
    mat.sheen=.32;mat.anisotropy=.31
    mat.anisotropyRotation=Math.PI/2
@@ -119,25 +120,45 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   }
   return mat
  }
- function attach(mesh:T.Mesh,role:Role){
-  if(!materials.has(role))materials.set(role,make(role))
-  if(mesh.material instanceof T.Material)mesh.material.dispose()
-  mesh.material=materials.get(role)!
+ const fittedSheet=fitCloth(form)
+ const maps=new Set<T.Texture>()
+ function attach(mesh:T.Mesh,role:Role,fitted=false){
   const g=mesh.geometry
-  g.setAttribute('contact',g.getAttribute('uv1'))
-  g.deleteAttribute('uv1')
+  if(!materials.has(role))materials.set(role,make(role))
+  const mat=materials.get(role)!
+  if(fitted){
+   const source=mesh.material as T.MeshStandardMaterial
+   mat.side=source.side
+   mat.aoMap=source.aoMap
+   mat.aoMapIntensity=source.aoMapIntensity
+   if(source.aoMap)maps.add(source.aoMap)
+   if(source.normalMap)maps.add(source.normalMap)
+   if(!g.hasAttribute('contact')){
+    // UV1 is a texture lookup on Nivi, not a motion weight.
+    const contact=new T.BufferAttribute(new Float32Array(g.attributes.position.count*2),2)
+    for(let i=0;i<contact.count;i++)contact.setX(i,1)
+    g.setAttribute('contact',contact)
+   }
+  }else{
+   g.setAttribute('contact',g.getAttribute('uv1'))
+   g.deleteAttribute('uv1')
+  }
+  if(mesh.material instanceof T.Material)mesh.material.dispose()
+  mesh.material=mat
  }
  const bundles:{sheet:T.Mesh;fringe:T.Mesh;air:boolean}[]=[]
  for(const [group,air] of [[flight,true],[form,false]] as const){
-  const sheet=group.getObjectByName(air?'Flight':'Saree') as T.Mesh
+  const sheet=air?flight.getObjectByName('Flight') as T.Mesh:fittedSheet
   const fringe=kuchu(sheet.geometry,air,defaultEdge)
   bundles.push({sheet,fringe,air})
   group.add(fringe)
   group.traverse(o=>{
    if(!(o instanceof T.Mesh))return
+   const slot=o.material.name
    const role:Role=o===fringe?(air?'fringe':'train'):o===sheet?(air?'flight':'saree'):
-    o.name==='Porcelain'?'plaster':o.name==='Blouse'?'blouse':o.name==='Collar'?'collar':'seam'
-   attach(o,role)
+    slot==='mannequin_body'?'plaster':slot==='blouse_trim'?'collar':
+    o.name.startsWith('Back_panel_seam')?'seam':'blouse'
+   attach(o,role,!air&&o!==fringe)
   })
  }
  let key='',drawing='',knots='0|1'
@@ -206,7 +227,8 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    key=next
   }
  }
- return {update,motion,hanging,dispose(){
+ return {update,motion,hanging,fittedSheet,dispose(){
+  for(const map of maps)map.dispose()
   for(const t of [grain,uniforms.endpiece.value,uniforms.jacquard.value,uniforms.selvedge.value,uniforms.brocade.value])t?.dispose()
   for(const m of materials.values())m.dispose()
  }}

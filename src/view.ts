@@ -26,7 +26,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  const disposeStudio=studio(scene,renderer)
  const radius=placeForm(dress)
  const textile=handloom(air,dress,renderer.capabilities.getMaxAnisotropy())
- const floor=footprint(dress.getObjectByName('Saree') as T.Mesh)
+ const floor=footprint(textile.fittedSheet)
  dress.add(floor)
  let fabricSpin=!reduced.matches
  let fit=false,disposing=false,active=true,zoom=1,theta=0,tilt=0,spin=fabricSpin,frame=0,last=0,dirty=true
@@ -44,7 +44,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     spin=false;theta=0;tilt=0
     if(view==='pallu'){
       theta=fit?Math.PI+.035:0;zoom=fit?1.51:clamp(3.72/ratio,1.3,4.1)
-      panX=fit?-.162:-2.15;panY=fit?-.133:-.04
+      panX=fit?-.162:-2.15;panY=fit?-.34:-.04
     }else if(view==='corner'&&!fit){
       // Keep the knot line and both adjoining rails inside the crop.
       zoom=clamp(15.3/ratio,6.3,11.2)

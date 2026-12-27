@@ -38,7 +38,7 @@ Keep the site in a stable location. Local file storage can vary between browsers
 
 The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a fitted high-collar blouse and one continuous sheet of cloth. The exported Blender models supply the folds at rest. Browser motion is layered on those folds. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
 
-The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The browser generates colour, motifs and zari at runtime. Local compression remains in the fitted model’s gathered fabric.
+The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The browser generates colour, motifs and zari at runtime. On form and Fitting use the [compressed Nivi model](tools/hbfall/README.md) with a separate fitted atlas for the body motifs. The live colour and edge controls apply to both the hanging fabric and the mannequin.
 
 ### Fabric view
 
