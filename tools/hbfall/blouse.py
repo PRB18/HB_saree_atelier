@@ -99,12 +99,12 @@ def shell(skin):
                 level(p,[139,-208,1305],[.80,.54,.30],72),
                 1645-z]
     else:
-        # A shallow centre dip between two curved lobes, blending to the
-        # higher back via the shoulder. Leave the pallu on its original pin.
-        r = abs(x-3)
-        front = 1577 - 34*np.exp(-(r/24)**2) - 23*(r/69)**2 + 117*(r/105)**6
-        back = 1611 + 52*(abs(x-3)/101)**3
-        opening = front + (back-front)*smooth((y+63)/96)
+        # Project separate scoop and U-shaped pattern pieces onto the
+        # original shell, blending only along the shoulder line.
+        r = abs(x-2)
+        front = 1535 + 24*(r/94)**2 + 111*(r/108)**6
+        back = 1395 + 22*(r/90)**2 + 221*(r/102)**6
+        opening = front + (back-front)*smooth((y+43)/65)
         cuts = [z-1318,
                 level(p,[-218,-23,1311],[.24,.22,1],74),
                 level(p,[226,-84,1370],[-.34,.41,.92],76),
@@ -141,8 +141,6 @@ def shell(skin):
 def model(name):
     a = np.load(root/(name+'.npz'))
     return a['p']*1000,a['t']
-
-
 
 
 
@@ -239,12 +237,12 @@ def porcelain():
         p,t,_ = loft(p,t,loop,rows,b)
         dist = cKDTree(np.vstack([start,end,*rows])).query(p)[0]
         soften(p,t,.43*smooth((24-dist)/15),11)
-    p,t = midsection(p,t,waist,True)
+    p,t = midsection(p,t,waist)
     assert not rings(t)
     return p,t
 
 
-def midsection(p,t,loop,skin):
+def midsection(p,t,loop):
     # Sample the rolled edge from the pinned stations, not a horizontal
     # cylinder. Continue the porcelain under the turn of the inner wrap.
     skirt = model('Saree')[0][:369*79:79]
@@ -252,7 +250,7 @@ def midsection(p,t,loop,skin):
     def polar(q):
         x,y = (q[:,:2]-origin).T
         return np.arctan2(y,x),np.hypot(x,y)
-    samples = 104 if skin else 124
+    samples = 104
     q = resample(p[loop],np.arange(samples)/samples)
     a,r = polar(q)
     theta = np.where(a<-2.89,a+2*np.pi,a)
@@ -269,32 +267,26 @@ def midsection(p,t,loop,skin):
     z = gaussian_filter1d(z,2.2,mode='wrap')
     delta = np.column_stack([np.cos(a),np.sin(a)])
     rows = []
-    stop = z-2 if skin else np.minimum(1306,z+40)
+    stop = z-2
     for h in np.arange(1,8)/7:
         level = q[:,2]+h*(stop-q[:,2])
         w = np.clip((q[:,2]-level)/(q[:,2]-z),0,1)
-        target = radius + (0 if skin else 5.8)
+        target = radius
         radial = r + (target-r)*smooth(w) - 1.2*np.sin(np.pi*w)
-        if not skin:
-            radial += 2.25*np.exp(-((a+2.76)/.2)**2)*smooth(h)
-        if skin:
-            # Continue beneath the rising left return until the blouse
-            # takes over, including the small section behind the pleats.
-            radial += 3.22*np.exp(-((a+2.76)/.17)**2)*smooth((level-1252)/36)*smooth((1319-level)/19)
+        # Preserve the approved grip at the rising left return.
+        radial += 3.22*np.exp(-((a+2.76)/.17)**2)*smooth((level-1252)/36)*smooth((1319-level)/19)
         rows.append(np.column_stack([origin+delta*radial[:,None],level]))
-    if skin:
-        for h in np.arange(1,4)/3:
-            rows.append(np.column_stack([origin+delta*(radius*(1-.13*h))[:,None],stop+(1120-stop)*h]))
+    for h in np.arange(1,4)/3:
+        rows.append(np.column_stack([origin+delta*(radius*(1-.13*h))[:,None],stop+(1120-stop)*h]))
     p,t,b = loft(p,t,loop,rows)
-    if skin:
-        t = np.vstack([t,np.column_stack([np.roll(b,-1),b,np.full(len(b),len(p))])])
-        p = np.vstack([p,[*origin,1120]])
+    t = np.vstack([t,np.column_stack([np.roll(b,-1),b,np.full(len(b),len(p))])])
+    p = np.vstack([p,[*origin,1120]])
     return p,t
 
 
 def blouse():
     p,t,(left,waist,neck,right) = shell(False)
-    p,t = midsection(p,t,waist,False)
+    assert np.ptp(p[waist,2])<1e-6
     # Ease very short cut edges along their own outlines.
     for r in [left,neck,right]:
         for _ in range(4):
@@ -302,7 +294,7 @@ def blouse():
     # Make independent metric charts on the three bias bindings. Split
     # triangles exactly on the woven border, retaining common vertices.
     outlines = []
-    for loop,width in [(neck,12.),(left,29.),(right,29.)]:
+    for loop,width in [(neck,16.),(left,23.),(right,23.)]:
         q = p[loop]
         length = np.linalg.norm(q-np.roll(q,1,axis=0),axis=1).sum()
         samples = np.arange(2048)/2048
@@ -334,6 +326,9 @@ def blouse():
     m = np.arange(len(t))>=len(fo)
     # A 1.65 mm turned facing closes all four edges.
     outside = p.copy()
+    hem = min(rings(t),key=lambda r:p[r,2].max())
+    assert np.ptp(p[hem,2])<1e-6
+    n[hem,2] = 0
     inside = p-1.65*n
     walls = []
     for r in rings(t):
@@ -343,7 +338,6 @@ def blouse():
     print('blouse',len(p),len(t),len(walls))
     both = np.vstack([t,len(p)+t[:,::-1],walls])
     assert not rings(both)
-    hem = min(rings(t),key=lambda r:p[r,2].mean())
     np.savez(root/'blouse.npz',hem=hem,p=np.vstack([outside,inside])*.001,t=both,
              m=np.r_[m,np.zeros(len(both)-len(t),bool)],uv=uv,outer=len(t))
 

@@ -1,6 +1,6 @@
 import {suspension} from './suspension'
 import * as T from 'three'
-import type {Design} from './domain'
+import {blouseDyes,type Design} from './domain'
 import {patterns,yarn} from './weave'
 import {grainVertex,silkPixel} from './silk'
 import {inertia} from './wind'
@@ -16,7 +16,7 @@ const fabrics=[
  {rough:.64,sheen:.21,aniso:.22,grain:.38,veil:.225,wind:1.16,spacing:.146},
  {rough:.415,sheen:.54,aniso:.32,grain:.15,veil:.36,wind:1.37,spacing:.168}
 ]
-type Role='flight'|'saree'|'blouse'|'collar'|'seam'|'fringe'|'train'|'plaster'
+type Role='flight'|'saree'|'blouse'|'binding'|'seam'|'paisley'|'cord'|'tassels'|'fringe'|'train'|'plaster'
 // The open sheet uses half-size GPU storage for live masks. Keep the fitted
 // view's original precision and the fine yarn normal map on both views.
 function compactMask(t:T.DataTexture){
@@ -41,6 +41,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   yarnMap:{value:grain},
   endpiece:{value:null as T.Texture|null},rowHeight:{value:0},
   knotDye:{value:new T.Color()},silkEnds:{value:0},
+  borderDye:{value:new T.Color()},embroideredDye:{value:new T.Color()},
   fabricId:{value:0},metalDye:{value:new T.Color()},loom:{value:new T.Vector4()},finish:{value:new T.Vector3()}
  }
  const materials=new Map<Role,T.MeshPhysicalMaterial>()
@@ -158,7 +159,9 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    if(!(o instanceof T.Mesh))return
    const slot=o.material.name
    const role:Role=o===fringe?(air?'fringe':'train'):o===sheet?(air?'flight':'saree'):
-    slot==='mannequin_body'?'plaster':slot==='blouse_trim'?'collar':
+    slot==='mannequin_body'?'plaster':slot==='blouse_tassels'?'tassels':
+    slot==='blouse_embroidery'?'paisley':
+    slot==='blouse_trim'?(o.parent?.name==='Dori_and_latkans'?'cord':'binding'):
     o.name==='Tailoring_seams'?'seam':'blouse'
    attach(o,role,!air&&o!==fringe)
   })
@@ -166,6 +169,9 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  let key='',drawing='',knots='0|1'
  function update(d:Design,onForm:boolean){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
+  const dyes=blouseDyes(d)
+  uniforms.borderDye.value.set(dyes.Border)
+  uniforms.embroideredDye.value.set(dyes.Embroidery)
   const tint=uniforms.metalDye.value
   tint.copy(d.zari===3?colour.clone().lerp(new T.Color('#faf8ef'),.19):
    new T.Color(['#ffd580','#eef0f5','#eb9d71','','#bd853f'][d.zari]))
@@ -196,13 +202,20 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    m.color.copy(colour)
    m.roughness=f.rough;m.sheen=f.sheen;m.anisotropy=f.aniso
    m.sheenColor.copy(colour).lerp(new T.Color('#e4e2db'),.18)
-   if(part==='blouse'||part==='collar'||part==='seam'){
+   if(part==='tassels'||part==='cord'||part==='paisley'){
+    m.color.set(part==='tassels'?dyes.Tassels:part==='cord'?dyes.Border:dyes.Embroidery)
+    m.roughness=.47
+    m.sheenColor.copy(m.color)
+    m.sheen=.26
+   }
+   if(part==='blouse'||part==='binding'||part==='seam'){
+    m.color.set(dyes.Blouse)
     const velvet=d.blouse===2,raw=!d.blouse
     m.roughness=velvet?.83:raw?.60:.71
     m.specularIntensity=velvet?.12:.29
     m.sheen=velvet?.77:raw?.28:.15
     m.sheenRoughness=velvet?.46:.68
-    m.sheenColor.copy(colour).lerp(new T.Color('#ede8e2'),velvet?.10:.04)
+    m.sheenColor.copy(m.color).lerp(new T.Color('#ede8e2'),velvet?.10:.04)
     m.anisotropy=velvet?.13:.29
    }
    if(part==='saree'){

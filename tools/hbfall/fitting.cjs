@@ -46,6 +46,8 @@ const names=['Banarasi','Kanjivaram','Chanderi','Organza']
     return [l,a,c.width-r,c.height-b,Math.round((b-a+1)*1000/c.height)/10]
    })
    console.log(name,bounds)
+   assert(bounds.slice(0,4).every(value=>value>0),'model cropped in '+name)
+   if(!before)assert(bounds[4]>=89&&bounds[4]<=92,'unexpected framing')
    await page.locator('#view').screenshot({path:path(name)})
    return bounds
   }

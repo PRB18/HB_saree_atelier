@@ -17,7 +17,19 @@ export const colours=[
  ['Peacock teal','#13615d'],['Sindoor red','#a12935'],['Rosewater','#df9f9f'],['Saffron','#d69132'],
  ['Champagne','#ebd7ad'],['Sage','#90a48a'],['Midnight blue','#293b65'],['Aubergine','#683f62']
 ] as const
-export type Design={fabric:number;motif:number;colour:string;border:number;zari:number;pallu?:number;blouse?:number;art?:Art;edge?:Edge}
+export type Design={fabric:number;motif:number;colour:string;border:number;zari:number;pallu?:number;blouse?:number;art?:Art;edge?:Edge;dyes?:BlouseDyes}
+export const blouseParts=['Blouse','Border','Embroidery','Tassels'] as const
+export type BlouseDyes=Partial<Record<typeof blouseParts[number],string>>
+export function validDyes(value:unknown){
+ return value===undefined||!!value&&typeof value==='object'&&!Array.isArray(value)&&
+  Object.entries(value).every(([k,v])=>blouseParts.some(part=>part===k)&&typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))
+}
+export function blouseDyes(d:Design){
+ const deeper=d.colour.replace(/[a-f\d]{2}/gi,p=>Math.round(parseInt(p,16)*.84).toString(16).padStart(2,'0'))
+ const trim=['#ffd580','#eef0f5','#eb9d71',d.colour,'#bd853f'][d.zari]
+ const thread=d.dyes?.Embroidery??'#892e3e'
+ return {Blouse:d.dyes?.Blouse??deeper,Border:d.dyes?.Border??trim,Embroidery:thread,Tassels:d.dyes?.Tassels??'#91293b'}
+}
 export const initial:Design={fabric:0,motif:0,colour:colours[0][1],border:1,zari:0,pallu:0,blouse:0}
 export const fields=[
  ['blouse','Blouse length',25,58,32,'Shoulder to blouse hem'],

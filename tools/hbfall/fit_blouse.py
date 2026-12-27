@@ -29,7 +29,7 @@ def add(name, points, tris, slots, chart, labels=None, woven=None):
     scene.collection.objects.link(o)
     for slot in slots:
         m.materials.append(bpy.data.materials[slot])
-    if labels is not None:
+    if labels is not None and len(slots)>1:
         m.polygons.foreach_set('material_index',labels.astype('i'))
     m.polygons.foreach_set('use_smooth',np.ones(len(tris),dtype=bool))
     select(o)
@@ -66,7 +66,7 @@ def stitches(p,faces,hem):
         normal = np.array([b.find_nearest(v)[1][:] for v in q])
         cross = np.cross(normal,tangent)
         cross /= np.maximum(1.e-8,np.linalg.norm(cross,axis=1,keepdims=True))
-        count = 5
+        count = 4
         for j,(v,n,u) in enumerate(zip(q,normal,cross)):
             r = radius if closed else radius*min(1,.18+j/4,.18+(len(q)-1-j)/4)
             a = len(pts)
@@ -89,25 +89,20 @@ def stitches(p,faces,hem):
                 line.append(np.array(hit))
         cord(line,r)
     for sign in [-1,1]:
-        # Back princess seams and tapered, paired waist darts on the front.
-        trace([(sign*(.071+.023*np.sin(h*2.45)),.22,1.589-.332*h)
-               for h in np.linspace(0,1,100)],(0,-1,0),.00125)
-        for slope in [-1,1]:
-            trace([(sign*(.073+.008*(1-h)+slope*.008*h),-.205,1.401-.144*h)
-                   for h in np.linspace(0,1,58)],(0,1,0),.00093)
-        for slope in [-1,1]:
-            trace([(sign*(.049+slope*h*.006),.18,1.425-.162*h)
-                   for h in np.linspace(0,1,42)],(0,-1,0),.00091)
+        # Continuous princess lines from the armscye, over the bust apex,
+        # through the waist. Stop short of the folded lower edge.
+        trace([(sign*(.068+.016*np.sin(h*2.7)+.055*h**5),-.22,1.321+.226*h)
+               for h in np.linspace(0,1,76)],(0,1,0),.00133)
+        trace([(sign*(.081+.032*h**.8),.19,1.321+.215*h)
+               for h in np.linspace(0,1,56)],(0,-1,0),.00105)
         trace([(sign*x,-.021-.012*(x-.10)/.08,1.75)
-               for x in np.linspace(.097,.183,46)],(0,0,-1),.00118)
-        # Side seam between the hem and armhole.
-        trace([(sign*.158,-.020-.005*h,1.255+.195*h)
-               for h in np.linspace(0,1,76)],(-sign,0,0),.00105)
-    trace([(0,.18,z) for z in np.linspace(1.28,1.61,90)],(0,-1,0),.00122)
+               for x in np.linspace(.111,.18,25)],(0,0,-1),.001)
+        trace([(sign*.158,-.020-.005*h,1.32+.123*h)
+               for h in np.linspace(0,1,30)],(-sign,0,0),.00115)
     cord(p[hem],.0015,True)
     hemline = [b.find_nearest(pt+[0,0,.005])[0][:] for pt in p[hem]]
     cord(hemline,.00079,True)
-    return add('Tailoring seams',np.array(pts),np.array(tri),['blouse_body'],((.007,.008),(.986,.019)))
+    return add('Tailoring seams',np.array(pts),np.array(tri),['blouse_body'],((.007,.008),(.46,.019)))
 
 
 def prepare():
@@ -122,13 +117,22 @@ def prepare():
         np.savez(root/(ob.name+'.npz'),p=p,t=tri)
         if ob!=skirt:
             bpy.data.objects.remove(ob,do_unlink=True)
-    subprocess.run([os.getenv('PYTHON_BIN','python'),'-I',str(tools/'sweetheart.py')],check=True)
+    subprocess.run([os.getenv('PYTHON_BIN','python'),'-I',str(tools/'blouse.py')],check=True)
     s = np.load(root/'porcelain.npz')
     a = np.load(root/'blouse.npz')
     add('Porcelain form',s['p'],s['t'],['mannequin_body'],((.547,.034),(.445,.171)))
-    add('Sweetheart blouse',a['p'],a['t'],['blouse_body','blouse_trim'],
+    add('Scoop blouse',a['p'],a['t'],['blouse_body','blouse_trim'],
         ((.007,.034),(.532,.171)),a['m'],a['uv'])
     stitches(a['p'],a['t'][:int(a['outer'])],a['hem'])
+    sys.path.insert(0,str(tools))
+    from embellish import paisleys,dori
+    for slot,base in [('blouse_embroidery','blouse_trim'),('blouse_tassels','blouse_body')]:
+        mat = bpy.data.materials[base].copy()
+        mat.name = slot
+    front = a['t'][:int(a['outer'])]
+    paisleys(a['p'],front,add)
+    dori(a['p'],front,s,add)
+    print('Triangle totals',[(o.name,len(o.data.loop_triangles)) for o in scene.objects if o.type=='MESH'])
     bpy.context.view_layer.objects.active = skirt
     for o in scene.objects:
         o.select_set(o.type=='MESH' and o.name!='Floor')

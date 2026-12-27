@@ -2,7 +2,7 @@ import {editEdge} from './edge-editor'
 import {borderMM,defaultEdge,edgeNotes,layouts,validEdge} from './edge'
 import {drawRow} from './brocade'
 import {editMotif,thumbnail} from './editor'
-import {fabrics,pallus,blouses,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
+import {blouseParts,blouseDyes,validDyes,fabrics,pallus,blouses,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
 import {printTile,tile,swatch,canvas} from './weave'
 import {viewer} from './view'
 
@@ -91,6 +91,8 @@ function sync(){
  $('.picker').classList.toggle('selected',custom);$('.picker').style.background=custom?d.colour:''
  $('.picker').style.color=custom?'white':''
  $<HTMLInputElement>('#custom').value=d.colour
+ const dyes=blouseDyes(d)
+ for(const part of blouseParts)$<HTMLInputElement>('[data-dye="'+part+'"]').value=dyes[part]
  $('#edgeSummary').textContent=layouts[d.pallu??0]
  $('#finish').textContent=borders[d.border]+' · '+finishes[d.zari]
  refresh()
@@ -104,7 +106,9 @@ function design(){
  '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">Browse all '+motifs.length+' motifs</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
  '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
  '<button class="edgeOpen" data-act="edge"><span>Pallu &amp; edge</span><span id="edgeSummary"></span>'+icon('arrow')+'</button>'+
- '<details class="finishes"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment metals')+'<p>Pallu</p>'+options('pallu',pallus,'segment quickLayout')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+'</div></details>'
+ '<details class="finishes"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment metals')+'<p>Pallu</p>'+options('pallu',pallus,'segment quickLayout')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+
+ '<div class="row"><p>Blouse colours</p><button type="button" class="link" data-act="match-blouse">Reset colours</button></div>'+
+ '<div class="dyes">'+blouseParts.map(part=>'<label><input type="color" data-dye="'+part+'" aria-label="Blouse colours, '+part+'">'+part+'</label>').join('')+'</div></div></details>'
  const d=b.design
  const extra=d.motif>3||!!d.art
  all('.motif canvas').forEach((c,i)=>{
@@ -151,7 +155,8 @@ function validate(scroll:boolean){
 const line=(k:string,v:string)=>'<div class="listline"><span>'+k+'</span><strong>'+safe(v)+'</strong></div>'
 function brief(forPaper=false){
  const d=b.design
- return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border]+' · '+borderMM[d.border]+' mm')+line('Zari',finishes[d.zari])+line('Pallu',pallus[d.pallu??0])+edgeNotes(d.edge??defaultEdge,motifs).map(([k,v])=>line(k,v)).join('')+line('Blouse weave',blouses[d.blouse??0])
+ return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border]+' · '+borderMM[d.border]+' mm')+line('Zari',finishes[d.zari])+line('Pallu',pallus[d.pallu??0])+edgeNotes(d.edge??defaultEdge,motifs).map(([k,v])=>line(k,v)).join('')+line('Blouse weave',blouses[d.blouse??0])+
+  blouseParts.filter(k=>d.dyes?.[k]).map(k=>line(k==='Border'?'Blouse border':k,colourName(blouseDyes(d)[k]))).join('')
 }
 const sizes=()=>fields.map(([k,name])=>line(name,display(b.dims[k],b.unit)+' '+b.unit)).join('')
 function review(){
@@ -184,6 +189,11 @@ panel.addEventListener('input',e=>{
  const el=e.target as HTMLInputElement
  dirty=true
  if(el.id==='custom'){b.design.colour=el.value;sync()}
+ if(el.dataset.dye){
+  b.design.dyes={...b.design.dyes,[el.dataset.dye]:el.value}
+  if(!onForm)onForm=true
+  sync()
+ }
  if(el.dataset.dim){
   const k=el.dataset.dim as Dim
   const v=toCm(el.value,b.unit);if(v===undefined)delete b.dims[k];else b.dims[k]=v
@@ -193,7 +203,7 @@ panel.addEventListener('input',e=>{
 })
 type Saved={id:string,date:number,label:string,data:Brief}
 function read():Saved[]{
- try{const a=JSON.parse(localStorage.getItem(storageKey)??'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.id==='string'&&typeof x.label==='string'&&x.data?.design&&(x.data.design.edge===undefined||validEdge(x.data.design.edge,motifs.length))):[]}
+ try{const a=JSON.parse(localStorage.getItem(storageKey)??'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.id==='string'&&typeof x.label==='string'&&x.data?.design&&validDyes(x.data.design.dyes)&&(x.data.design.edge===undefined||validEdge(x.data.design.edge,motifs.length))):[]}
  catch{return []}
 }
 function write(list:Saved[]){
@@ -249,6 +259,7 @@ function importFile(){
     const i=d.design[k]??0
     if(!Number.isInteger(i)||i<0||i>=(k==='pallu'?pallus.length:blouses.length))throw Error()
    }
+   if(!validDyes(d.design.dyes))throw Error()
    if(d.design.edge!==undefined&&!validEdge(d.design.edge,motifs.length))throw Error()
    if(d.design.art!==undefined&&!validArt(d.design.art))throw Error()
    for(const v of Object.values(d.dims))if(!Number.isFinite(v))throw Error()
@@ -280,13 +291,14 @@ document.addEventListener('click',ev=>{
    delete b.design.art;b.design.motif=+val;dirty=true;design()
    $(`[data-key=motif][data-val="${val}"]`).focus({preventScroll:true});return
   }
-  if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'|'art'|'edge'>]=Number(val)
+  if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'|'art'|'edge'|'dyes'>]=Number(val)
   dirty=true;sync();return
  }
  if(unit){b.unit=unit as 'cm'|'in';measures();$('[data-unit="'+unit+'"]').focus({preventScroll:true});return}
  if(load!==undefined){const item=read()[+load];if(item)replace(item.data,item.id)}
  if(del!==undefined){const item=read()[+del];if(item)ask('Delete design?',item.label+' will be removed from this device.','Delete',()=>{if(write(read().filter(q=>q.id!==item.id)))saved()})}
  switch(act){
+  case 'match-blouse':delete b.design.dyes;dirty=true;sync();break
   case 'edge':{
     const prior=structuredClone(b.design),wasDirty=dirty
     editEdge(panel,$('footer'),b.design,()=>{dirty=true;refresh()},keep=>{

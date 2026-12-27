@@ -83,7 +83,8 @@ async function verify() {
     (slots[mat.name] ||= new Set()).add(mat);
   });
   const expected = ['mannequin_body','blouse_body','blouse_trim','saree_body','saree_border','saree_pallu'];
-  if (triangles >= 150000 || Object.keys(slots).length !== 6 || !expected.every(s => slots[s])) {
+  if(model.getObjectByName('Dori_and_latkans'))expected.push('blouse_embroidery','blouse_tassels');
+  if (triangles >= 150000 || Object.keys(slots).length !== expected.length || !expected.every(s => slots[s])) {
     throw Error('Unexpected geometry or slots ' + JSON.stringify([triangles,Object.keys(slots)]));
   }
   const width = 460, height = 660;
@@ -117,8 +118,8 @@ async function verify() {
       m.needsUpdate = true;
     });
   });
-  const blacks=[0xe1d9ce,0x211b1d,0x6d1224,0x21181b,0x74162c,0x8a2539];
-  const creams=[0xe0dace,0xe8d7b4,0xcb9547,0xf1e4c7,0xd3a153,0x996a28];
+  const blacks=[0xe1d9ce,0x211b1d,0x6d1224,0x21181b,0x74162c,0x8a2539,0xe1ac58,0x952233];
+  const creams=[0xe0dace,0xe8d7b4,0xcb9547,0xf1e4c7,0xd3a153,0x996a28,0x7d2230,0x8d2939];
   const fabric = document.createElement('canvas');
   fabric.width=fabric.height=64;
   const ctx=fabric.getContext('2d');
@@ -146,7 +147,7 @@ async function verify() {
   }
   const responses={};
   for(const name of expected){
-    const back=name==='saree_pallu';
+    const back=name==='saree_pallu'||name==='blouse_tassels';
     paint(creams,null);
     const base=render(back);
     for(const m of slots[name])m.color.setHex(0x152544);
@@ -188,7 +189,7 @@ async function verify() {
   tile.wrapS=tile.wrapT=T.RepeatWrapping;
   const weave=(palette,enabled)=>{
     const dyes=palette===blacks ? [0x977764,0xd29672,0xcf906b] : [0xb59369,0x785020,0x614525];
-    for(const [i,name] of expected.slice(3).entries())for(const m of slots[name]){
+    for(const [i,name] of expected.slice(3,6).entries())for(const m of slots[name]){
       if(updated)setWovenMotif(m,enabled?tile:null,dyes[i]);
       else {m.map=enabled?brocade:null;m.needsUpdate=true}
     }
@@ -235,13 +236,13 @@ async function verify() {
   floor.position.y=-.0004;
   floor.receiveShadow=true;
   scene.add(floor);
-  const swatches=[blacks,creams,[0xf4eee4,0xe2dfda,0xb1a699,0xe9e6df,0xc9c2b9,0xf4f3f2]];
+  const swatches=[blacks,creams,[0xf4eee4,0xe2dfda,0xb1a699,0xe9e6df,0xc9c2b9,0xf4f3f2,0xb18f76,0x704440]];
   const descriptions=['Black & maroon','Ivory & gold','UV checker'];
   const buttons=Array.from(document.querySelectorAll('button'));
   const labels=document.querySelector('section');
   document.querySelector('footer').innerHTML='<span>Three.js r'+T.REVISION+'  /  WebGL 2</span><span>'+
     triangles.toLocaleString('en-US')+' triangles</span><span>'+Object.keys(responses).length+
-    ' of 6 slots responded to colour and pattern changes</span>';
+    ' of '+expected.length+' slots responded to colour and pattern changes</span>';
   function draw(mode){
     labels.replaceChildren();
     buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(mode===n)));
@@ -252,7 +253,7 @@ async function verify() {
       paint(palette,null);
       weave(palette,mode===1 || (mode===2 && n<2) || mode>=3);
       if(n===2 && mode===2){
-        for(const slot of expected.slice(3))for(const m of slots[slot]){m.map=pattern;m.needsUpdate=true}
+        for(const slot of expected.slice(3,6))for(const m of slots[slot]){m.map=pattern;m.needsUpdate=true}
       }
       const div=document.createElement('div');
       for(const tint of palette.slice(3,5)){

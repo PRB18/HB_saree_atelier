@@ -91,6 +91,12 @@ summary .hair{margin-left:auto}
 summary svg{height:16px}
 details[open] summary svg{transform:rotate(180deg)}
 .extra{padding-bottom:18px}
+.dyes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}
+.dyes label{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;font-size:13px}
+.dyes input{border:1px solid var(--line);width:36px;height:36px;border-radius:50%;background:none;padding:3px;cursor:pointer}
+.dyes input::-webkit-color-swatch-wrapper{padding:0}
+.dyes input::-webkit-color-swatch{border-radius:50%;border:1px solid #0001}
+.extra .link{min-height:44px}
 .segment{display:flex;padding:3px;border:1px solid var(--line);background:#f7f6f1;border-radius:9px}
 .segment button{flex:1;border-radius:6px;font-size:13px;height:35px;white-space:nowrap;padding:0 10px}
 .segment button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px #1d251920;color:var(--pine);font-weight:600}

@@ -43,7 +43,7 @@ def draco(path):
     size = int.from_bytes(data[12:16],'little')
     g = json.loads(data[20:20+size])
     assert {'KHR_draco_mesh_compression','EXT_texture_webp'}<=set(g['extensionsRequired'])
-    assert len(g['materials'])==6 and len(g['images'])==2
+    assert len(g['materials'])==(8 if path==dest else 6) and len(g['images'])==2
     mesh = next(o for o in g['meshes'] if o['name']=='Saree')
     def buffer(prim):
         idx = prim['extensions']['KHR_draco_mesh_compression']['bufferView']
@@ -57,7 +57,7 @@ assert draco(root/'Before.glb')==draco(dest), 'The original drape must be byte-i
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(dest))
 objects = bpy.context.scene.objects
-assert len(objects)==4 and not bpy.data.actions
+assert len(objects)==6 and not bpy.data.actions
 source = np.load(root/'Saree.npz')['p']
 np.save(root/'fitted.npy',source)
 points,faces = [],[]

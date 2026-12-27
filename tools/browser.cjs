@@ -159,6 +159,21 @@ for(const mode of ['desktop','mobile','fallback']){
  assert.equal(await page.getAttribute('[data-act=form]','aria-pressed'),'true')
  await click('[aria-label="Midnight blue"]')
  await shot(mode+'-switch')
+ await click('.finishes summary')
+ const dyes={Blouse:'#f5dfb7',Border:'#de9c36',Embroidery:'#701234',Tassels:'#2f9b83'}
+ const dye=k=>'[data-dye="'+k+'"]'
+ for(const [k,v] of Object.entries(dyes)){
+  if(k==='Tassels')for(let j=0;j<8;j++)await page.locator('#scene').press('ArrowRight')
+  const before=await pixels()
+  await page.fill(dye(k),v)
+  assert.notEqual(before===await pixels(),true,k+' did not update')
+ }
+ await fits()
+ await shot(mode+'-dyes')
+ await act('match-blouse')
+ assert.notEqual(await page.inputValue(dye('Blouse')),dyes.Blouse)
+ for(const [k,v] of Object.entries(dyes))await page.fill(dye(k),v)
+ await page.locator('#scene').press('Home')
  const dressed=await pixels();await act('cloth');assert((await pixels())!==dressed);await act('form')
  await nav(2)
  await act('save');await act('confirm-save')
@@ -167,6 +182,7 @@ for(const mode of ['desktop','mobile','fallback']){
  assert((await page.textContent('.sub')).includes('Test & <Guest>'))
  const [dl]=await Promise.all([page.waitForEvent('download'),act('export')])
  const json=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));assert.equal(json.consultation.dims.sleeve,55.88)
+ assert.deepEqual(json.consultation.design.dyes,dyes)
  await act('saved');await click('[data-del="0"]');await act('accept');await act('close')
  await act('new');await act('saved')
  const [input]=await Promise.all([page.waitForEvent('filechooser'),act('import')])
@@ -174,7 +190,8 @@ for(const mode of ['desktop','mobile','fallback']){
  await page.waitForSelector('dialog',{state:'hidden'})
  assert.equal(await page.textContent('#panel h1'),'Virtual fitting')
  await act('print');await page.waitForFunction(()=>window._printed===1)
- assert.equal(await page.locator('#paper .listline').count(),18)
+ assert.equal(await page.locator('#paper .listline').count(),22)
+ for(const v of Object.values(dyes))assert((await page.textContent('#paper')).includes(v.toUpperCase()))
  assert.match(await page.locator('#paper').textContent(),/End frame.*68 mm/)
  if(!mobile){
   await page.emulateMedia({media:'print'});await page.setViewportSize({width:701,height:1010});await shot('print')

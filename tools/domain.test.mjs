@@ -69,3 +69,19 @@ test('Custom artwork supports every preset and rejects malformed drawing data',(
  }
 })
 
+
+import {blouseDyes,validDyes} from '../src/domain.ts'
+test('Blouse silk follows the saree until overridden. Each custom dye survives a round trip',()=>{
+ const d=empty().design
+ const start=blouseDyes(d)
+ assert.notEqual(start.Blouse,d.colour)
+ assert.notEqual(blouseDyes({...d,colour:'#822f33'}).Blouse,start.Blouse)
+ assert.notEqual(blouseDyes({...d,zari:1}).Border,start.Border)
+ const dyes={Blouse:'#f5dfb7',Border:'#eab965',Embroidery:'#892e3e',Tassels:'#235632'}
+ assert.equal(blouseDyes({...d,dyes:{Embroidery:'#ffffff'}}).Tassels,start.Tassels)
+ assert(validDyes(dyes))
+ assert(validDyes(undefined))
+ assert.deepEqual(blouseDyes(JSON.parse(JSON.stringify({...d,dyes}))),dyes)
+ for(const bad of [null,[],{Body:'#aabbcc'},{Blouse:13},{Border:'red'},{Embroidery:'#123'},{Tassels:'#12345678'}])
+  assert(!validDyes(bad))
+})

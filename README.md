@@ -15,6 +15,10 @@ Zoom follows the mouse pointer or the midpoint between your fingers. Once zoomed
 
 With the preview focused, use + and − to zoom from 60% to 1200%. The arrow keys rotate and tilt in full view and pan when zoomed in. Space toggles continuous rotation, Home resets the view and Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
 
+### Blouse colours
+
+Select **On form**, then open **Finishing**. The raw silk defaults to a deeper shade of the saree. Its border follows the zari choice. Change **Blouse**, **Border**, **Embroidery** and **Tassels** individually. Reset colours returns the blouse to automatic matching and restores the garnet accents. Saved designs, HB-1 files and print summaries retain custom colours. Earlier blouse choices use the same three indices and now select raw silk, matte silk and velvet.
+
 ## Motif studio
 
 Select **Browse all 20 motifs** in Design to explore the collection. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
@@ -38,7 +42,7 @@ Keep the site in a stable location. Local file storage can vary between browsers
 
 ## Scope of the 3D preview
 
-The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a fitted high-collar blouse and one continuous sheet of cloth. The exported Blender models supply the folds at rest. Browser motion is layered on those folds. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
+The fabric studies, palette and motifs are illustrative starting points. Select actual textiles and confirm colours with physical swatches. The mannequin is a single posed MPFB figure, with a scoop-neck blouse, a deep U back, a tied dori and one continuous sheet of cloth. The exported Blender models supply the folds at rest. Browser motion is layered on those folds. The blouse and sleeve lengths are order details. Imported consultations retain design and garment fields and ignore legacy body fields. Confirm final fit and lengths in person.
 
 The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The browser generates colour, motifs and zari at runtime. On form and Fitting use the [compressed Nivi model](tools/hbfall/README.md) with a separate fitted atlas for the body motifs. The live colour and edge controls apply to both the hanging fabric and the mannequin.
 

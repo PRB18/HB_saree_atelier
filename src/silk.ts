@@ -26,8 +26,11 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
   fittedMetres=loomUV*vec2(5.5,2.2);
   formHeight=p.y;
  #elif defined(HB_BLOUSE)
-  hbMetres*=1.22;
- #elif defined(HB_COLLAR)
+  // Keep the grain continuous across the packed AO islands. The weft
+  // tilts a little on each sleeve and stays level across the torso.
+  float arm=smoothstep(.142,.19,abs(p.x));
+  hbMetres=vec2(p.x+.47*p.z,p.y+arm*(.22*(abs(p.x)-.16)+.16*p.z));
+ #elif defined(HB_BINDING)
   // U repeats around each bias binding. V spans exactly one width.
   hbMetres*=vec2(.042,.028);
  #endif
@@ -72,7 +75,7 @@ export const silkPixel=`
 #ifdef HB_FLIGHT
  varying vec3 studioPoint;
 #endif
-#if defined(HB_SAREE) || defined(HB_FLIGHT)
+#if defined(HB_SAREE) || defined(HB_FLIGHT) || defined(HB_BLOUSE)
  // Small, non-repeating yarn variations in the material chart.
  float fibreNoise(vec2 p){
   vec3 q=fract(vec3(floor(p).xyx)*vec3(.1031,.11369,.13787));
@@ -86,7 +89,7 @@ uniform sampler2D jacquard,selvedge,yarnMap,endpiece;
 uniform float rowHeight,silkEnds,fabricId;
 uniform vec3 knotDye;
 const float endWidth=${panelMM/1000};
-uniform vec3 metalDye,finish;
+uniform vec3 metalDye,finish,borderDye,embroideredDye;
 uniform vec4 loom;
 float alloy,wire,reverseFace,roughMap,spark,hbOcclusion;
 vec2 relief;
@@ -170,18 +173,39 @@ void surface(inout vec4 dye){
    sheer*=mix(shoulderVeil,1.,hanging);
   #endif
   dye.a=1.-sheer;
- #elif defined(HB_COLLAR)
+ #elif defined(HB_BINDING)
+  // Two gold cords flank a running line of seed stitches.
   vec2 binding=p/vec2(.042,.028);
-  stamp=texture2D(selvedge,binding);
-  stamp.b=.16+.84*stamp.b;
   float v=binding.y;
-  line=stripBand(v,.024,.098,.016)+stripBand(v,.82,.91,.016);
-  base=.56;
+  float fw=clamp(.51*fwidth(v),.01,.14);
+  float pick=binding.x*3.;
+  float bead=length(vec2(fract(pick)-.5,(v-.49)*1.68));
+  float center=1.-smoothstep(.24-fw,.24+fw,bead);
+  float tooth=1.-smoothstep(.11-fw,.11+fw,abs(v-.78)+abs(fract(2.*pick)-.5)*.28);
+  float rails=stripBand(v,.04,.16,fw)+stripBand(v,.85,.94,fw);
+  stamp.b=clamp(rails+tooth+stripBand(bead,.25,.40,fw)+stripBand(v,.20,.29,fw),0.,1.);
+  float detail=1.-smoothstep(.025,.15,fw);
+  stamp.b+=.72*detail*stripBand(bead,.11,.15,fw*.65);
+  stamp.g+=.12*sin(31.42*v);
+  stamp.r+=.09*sin(6.283*pick);
+  dye.rgb=mix(dye.rgb,embroideredDye,center);
+ #elif defined(HB_PAISLEY)
+  float radial=1.-p.y;
+  float flute=cos(p.x*100.531);
+  float fw=clamp(.42*fwidth(radial),.012,.09);
+  stamp.b=stripBand(radial,.76,.96,fw)+stripBand(radial,.28,.39,fw)+
+    stripBand(radial,.46,.69,fw)*(.43+.38*flute)+1.-smoothstep(.13,.24,radial);
+  stamp.r+=.15*flute;
+  stamp.g+=.15*cos(radial*32.);
+  base=1.12;
+ #elif defined(HB_CORD)
+  stamp.b=.88;
+ #elif defined(HB_TASSELS)
+  base=1.14;
  #elif defined(HB_BLOUSE)
-  // Self-coloured, with slubs in the raw silk and a quieter velvet pile.
-  base=finish.y>1.5?.51:.69;
+  base=finish.y>1.5?.72:1.;
  #elif defined(HB_SEAM)
-  base=finish.y>1.5?.25:.34;
+  base=finish.y>1.5?.42:.62;
  #elif defined(HB_FRINGE)
   float binding=stripBand(p.x,.255,.365,.012);
   float bead=stripBand(p.x,.167,.251,.008);
@@ -208,6 +232,25 @@ void surface(inout vec4 dye){
 
  vec3 fibre=dye.rgb*.78*base*(1.-.095*reverseFace);
  vec3 zari=metalDye*(1.+(yarn.a-.5)*.52);
+ #if defined(HB_BINDING) || defined(HB_PAISLEY) || defined(HB_CORD)
+  zari=borderDye*(1.08+.36*(yarn.a-.5));
+ #elif defined(HB_BLOUSE)
+  // Fine raw silk with short weft slubs and softer spun warp ridges.
+  float scale=finish.y<.5?1.:.22;
+  vec2 fp=fwidth(p);
+  float split=1.-smoothstep(.0005,.002,fp.y);
+  float nub=fibreNoise(p*vec2(152.,1280.))*split;
+  float fleck=fibreNoise(p*vec2(445.,153.))*split;
+  float slubs=fibreNoise(p*vec2(71.,632.))*(1.-smoothstep(.0009,.003,fp.y));
+  float weft=sin(5230.*p.y+1.9*slubs)*split;
+  float twist=cos(4970.*p.x+.56*fleck)*(1.-smoothstep(.00055,.0013,fp.x));
+  slub=scale*(.105*nub+.072*slubs+.062*fleck+.024*weft+.026*twist);
+  float hemEase=1.-smoothstep(.0,.112,abs(p.y-1.318));
+  float pull=sin(242.*p.y+5.*sin(44.*p.x)+2.6*sin(97.*p.y+32.*p.x));
+  relief=vec2(.023*twist+.036*fleck,.055*nub+.045*weft+.04*slubs)*scale
+    +vec2(.021,.032)*pull*hemEase;
+  roughMap=.57+scale*(.18*nub+.08*twist);
+ #endif
  #if defined(HB_SAREE) || defined(HB_FLIGHT)
   // Vary the lengthwise filaments and the shorter weft independently.
   // Filter the fine picks away when the cloth no longer resolves them.

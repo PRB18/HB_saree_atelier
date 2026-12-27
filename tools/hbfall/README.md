@@ -1,6 +1,6 @@
 # Nivi fitting
 
-The neutral static asset and review sheets live in `studies/hbfall`. Use `Nivi.glb` for delivery and keep `Nivi-uncompressed.glb` as the backup with raw geometry and the original PNG maps. The editable `Nivi.blend` also contains both packed 2K PNGs. White is the default tint. The six names in `smoke.cjs` are the material controls.
+The neutral static asset and review sheets live in `studies/hbfall`. Use `Nivi.glb` for delivery and keep `Nivi-uncompressed.glb` as the backup with raw geometry and the original PNG maps. The editable `Nivi.blend` also contains both packed 2K PNGs. White is the default tint. The eight material controls are checked by `smoke.cjs`. The Three.js configurator supplies the live silk, metallic picks, paisley embroidery and dyes. Generic GLB viewers show the base materials.
 
 The shared Three.js loader in `src/model-loader.ts` accepts either embedded bytes and decoder files or a URL and decoder directory. For example, serve Three's `examples/jsm/libs/draco/gltf/` at `/draco/gltf/` and call `await loadModel('/models/Nivi.glb', {path:'/draco/gltf/'})`. GLTFLoader uses native browser WebP decoding for EXT_texture_webp. The backup works with viewers lacking these extensions.
 
@@ -8,9 +8,30 @@ The configurator embeds the compressed Nivi file directly. In On form and Fittin
 
 For the black and maroon look, load `Nivi-Thread.png` as a linear, repeating Three.js texture with `flipY=false`. Pass it to `setWovenMotif(material, tile, threadHex)` from the same module for each saree slot. Its red, green and blue channels control the field, border and pallu yarns. The live colour remains on `material.color`. Use `setWovenMotif(material, null)` to switch back to plain silk before assigning a conventional colour map. The optional swatch is separate from the neutral GLB. The viewer applies the finish only to models marked `nivi-silk`.
 
-## Shoulder fitting
+## Scoop blouse and dori
 
-The current Nivi files use the closed waist and collar from `3d9c924`. The shoulder pass edits positions on the existing sleeve heads, shoulder seam and the pallu at stations 252 through 284. It keeps both UV sets, all material assignments, the six live slots and both packed maps. The shoulder, pin and silhouette comparisons use the compressed files at matched camera positions. The pin sheet also hides the saree for a direct view of the two sleeve heads.
+This fitting starts at `b9b58bb` and keeps all three saree Draco buffers unchanged. The hidden upper border is masked only on the fitted chart. The lower hem and the open Fabric view still use the full border. The fitted shell has a level 1.318 m hem, a 1.65 mm facing and independent binding coordinates. The four blouse slots are `blouse_body`, `blouse_trim`, `blouse_embroidery` and `blouse_tassels`. The trim slot also dyes the tie and the tassel caps. Existing Nivi images outside this review document earlier cuts.
+
+Run from the repo root with Blender 5.3.1 on PATH, a new scratch directory in FIG, system Python with NumPy, SciPy and Pillow, and Node with Chrome and Playwright. The packaging step replaces the three Nivi assets in this worktree after checking the decoded file. Run the commands individually and stop on any error.
+
+```powershell
+$env:PYTHON_BIN=(Get-Command python).Source
+python -c "import os,pathlib,subprocess; root=pathlib.Path(os.environ['FIG']); [(root/('Before.'+ext)).write_bytes(subprocess.check_output(['git','show','b9b58bb:studies/hbfall/Nivi.'+ext])) for ext in ('blend','glb')]"
+blender -b --factory-startup --python-exit-code 1 "$env:FIG/Before.blend" -P tools/hbfall/fit_blouse.py
+blender -b --factory-startup --python-exit-code 1 "$env:FIG/Fitting.blend" -P tools/hbfall/occlusion.py
+python tools/hbfall/denoise.py
+blender -b --factory-startup --python-exit-code 1 "$env:FIG/Fitting.blend" -P tools/hbfall/package_blouse.py
+blender -b --factory-startup --python-exit-code 1 studies/hbfall/Nivi.blend -P tools/hbfall/blouse_only.py
+npm run build
+node tools/hbfall/fitting.cjs after
+node tools/hbfall/blouse-review.cjs
+```
+
+The blouse-only sample is written to `FIG/Blouse.glb`. For a paired capture, copy the built offline HTML from the unmodified `b9b58bb` worktree into `FIG/before.html` and run `node tools/hbfall/fitting.cjs before`. Both capture paths compare the embedded compressed model with the file on disk. The review-only camera can isolate the blouse or show it on the same form without changing the shipped viewer.
+
+## Earlier shoulder fitting
+
+The earlier Nivi files use the closed waist and collar from `3d9c924`. The shoulder pass edits positions on the existing sleeve heads, shoulder seam and the pallu at stations 252 through 284. It keeps both UV sets, all material assignments, the six live slots and both packed maps. The shoulder, pin and silhouette comparisons use the compressed files at matched camera positions. The pin sheet also hides the saree for a direct view of the two sleeve heads.
 
 Use an empty FIG directory, Blender 5.3.1 on PATH, system Python with NumPy, SciPy and Pillow, and the same Chrome, Playwright and Three.js setup as below. Read the original files straight from Git to avoid fitting the shoulders twice.
 
