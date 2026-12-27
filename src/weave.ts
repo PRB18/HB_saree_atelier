@@ -1,5 +1,6 @@
 // Authored textile repeat drawings. The blue/green masks stay independent of cloth colour.
 import * as T from 'three'
+import {borderMM,panelMM} from './edge'
 import type {Design,Stroke} from './domain'
 type C=CanvasRenderingContext2D
 export function canvas(w:number,h:number){
@@ -125,7 +126,7 @@ function vine(c:C,w:number,h:number){
  for(let j=0;j<=w;j++)c.lineTo(j,h/2+sin(PI*2*j/w)*h*.24)
  c.stroke()
  for(let j=0;j<12;j++){
-  let x=(j+.4)*w/12
+  const x=(j+.5)*w/12
   leaf(c,x,h/2+sin(2*PI*x/w)*h*.24,j%2?.91:-2.3,h/123)
  }
 }
@@ -198,15 +199,25 @@ export function printTile(c:C,t:HTMLCanvasElement,d:Design,x:number,y:number,siz
  const radius=size*(d.art?.size??100)/100
  c.drawImage(t,-radius,-radius,2*radius,2*radius);c.restore()
 }
-export function patterns(d:Design){
+export function patterns(d:Design,spacing:number){
  const m=canvas(1024,1024),b=canvas(1152,768),p=canvas(768,1024)
  m.scale(2,2);b.scale(3,3);p.scale(2,2);const stamp=tile(d)
  const k=d.fabric
+ const rail=borderMM[d.border],along=5500-panelMM,across=1150-2*rail
+ const cell=(span:number)=>span/Math.max(1,Math.round(span*.002/spacing))
+ const xStep=cell(along),yStep=cell(across),unit=Math.min(xStep,yStep)
+ const angle=(d.art?.turn??0)*PI/180
+ const fit=124/((Math.abs(cos(angle))+Math.abs(sin(angle)))*(d.art?.size??100)/100)
  const plain=d.motif===3&&!d.art?.strokes.length
  if(!plain){
   const grid=d.art?.repeat==='Grid'
   for(let i=-1;i<3;i++)for(let j=-1;j<3;j++){
-   if((i+j)%2===0||grid)printTile(m,stamp,d,128+i*256,128+j*256,[102,111,97,103][k])
+   if((i+j)%2===0||grid){
+    m.save();m.translate(128+i*256,128+j*256)
+    m.scale(unit/xStep,unit/yStep)
+    printTile(m,stamp,d,0,0,Math.min(fit,[102,111,97,103][k]))
+    m.restore()
+   }
   }
   if(d.art?.repeat==='Trellis'||(!d.art&&k===1))for(let j=0;j<2;j++)for(let i=0;i<2;i++){
     let x=128+i*256,y=128+j*256
@@ -235,34 +246,16 @@ export function patterns(d:Design){
  for(let i=0;i<4;i++){
   const x=48+96*i,y=111+sin((x/384)*2*PI)*25
   b.save();b.translate(x,y)
-  if(k===1){b.strokeStyle='#eee';b.lineWidth=4;path(b,'M-48 0 L0 -53 L48 0 L0 53Z')}
+  b.scale(Math.round(5500/(1.5*rail))*(1.5*rail)/5500,1)
+  if(k===1){b.strokeStyle='#eee';b.lineWidth=3;path(b,'M-44 0 L0 -49 L44 0 L0 49Z')}
   b.fillStyle='#191919';dot(b,0,0,36);
   b.strokeStyle='#ddd';b.lineWidth=1.25;b.beginPath();b.arc(0,0,37,0,2*PI);b.stroke()
   for(let j=0;j<48;j++){b.fillStyle='white';dot(b,40*cos(PI*j/24),40*sin(PI*j/24),1.4)}
   ornament(b,[0,2,0,1][k],0,0,39,'white');b.restore()
  }
- // Extra weft in the pallu. Repeated medallions and fine bands.
+ // Keep the fitted blouse brocade independent of the pallu controls.
  for(const x of [0,8,21,64,72,306,316,357,372,380]){
   p.fillStyle='#fff';p.fillRect(x,0,x===21||x===316?13:3,512)
- }
- if(d.pallu===1){
-  for(let i=0;i<11;i++){
-   p.fillStyle=i%2?'#bbb':'#fff'
-   p.fillRect(81+20*i,0,i%2?4:11,512)
-   for(let k=0;k<16;k++)dot(p,96+20*i,k*32+16,3)
-  }
-  return [texture(m),texture(b),texture(p)]
- }
- if(d.pallu===2){
-  for(let i=0;i<=4;i++)for(let j=-1;j<=8;j++){
-   p.save();p.translate(94+i*48,32+j*64+(i%2)*32)
-   p.strokeStyle='#fff';p.lineWidth=2
-   path(p,'M0 -32L24 0L0 32L-24 0Z M0 -25L18 0L0 25L-18 0Z')
-   if(plain)flower(p,0,0,.63)
-   else printTile(p,stamp,d,0,0,16)
-   p.restore()
-  }
-  return [texture(m),texture(b),texture(p)]
  }
  if(plain)return [texture(m),texture(b),texture(p)]
  for(let j=0;j<8;j++){

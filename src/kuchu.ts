@@ -1,24 +1,26 @@
+import {counts,type Edge} from './edge'
 import {hangingKnots} from './knots'
 import * as T from 'three'
 
 // Sample the actual terminal edge, including the curved return on the floor.
 // One draw for all knotted bundles. Thread tips have their own response.
-export function kuchu(g:T.BufferGeometry,air:boolean){
- const {position,uv,uv1}=g.attributes
+export function kuchu(g:T.BufferGeometry,air:boolean,e:Readonly<Edge>){
+ const {position,uv}=g.attributes,uv1=g.attributes.uv1??g.attributes.contact
+ const count=counts[e.density],style=e.style===3?0:e.style
  const edge:{v:number;p:T.Vector3;w:number}[]=[]
  for(let i=0;i<uv.count;i++)if(uv.getX(i)<.000007&&uv1.getY(i)<.5)
   edge.push({v:uv.getY(i),p:new T.Vector3().fromBufferAttribute(position,i),w:uv1.getY(i)})
  edge.sort((a,b)=>a.v-b.v)
  if(edge.length<2)throw Error('Pallu edge missing')
- if(air)return hangingKnots(edge.filter((q,i)=>!i||q.v!==edge[i-1].v))
+ if(air)return hangingKnots(edge.filter((q,i)=>!i||q.v!==edge[i-1].v),count,style)
  const pos:number[]=[],tex:number[]=[],contact:number[]=[],idx:number[]=[]
- for(let i=0;i<40;i++){
-  const h=(i+.5)/40
+ for(let i=0;i<count;i++){
+  const h=(i+.5)/count
   const k=Math.max(1,edge.findIndex(q=>q.v>=h))
   const a=edge[k-1],b=edge[k]
   const t=T.MathUtils.clamp((h-a.v)/Math.max(.00001,b.v-a.v),0,1)
   const root=a.p.clone().lerp(b.p,t),release=T.MathUtils.lerp(a.w,b.w,t)
-  const length= .068*(1+.06*Math.cos(7*i))
+  const length=[.068,.045,.095][style]*(1+.06*Math.cos(7*i))
   const down=new T.Vector3(.09*Math.cos(6*h),0,-1)
   const normal=new T.Vector3(0,1,0)
   const transverse=down.clone().cross(normal).normalize()
@@ -31,7 +33,7 @@ export function kuchu(g:T.BufferGeometry,air:boolean){
    for(let j=0;j<rings.length;j++){
     const [u,r]=rings[j]
     const axis=root.clone().addScaledVector(down,u*length)
-     .addScaledVector(transverse,.0021*u*Math.sin(i*18+u*3)+(core?0:(thread-3)*.0036*(u-.34)))
+     .addScaledVector(transverse,.0021*u*Math.sin(i*18+u*3)+(core?0:(thread-3)*(style===1?.006:.0036)*(u-.34)))
      .addScaledVector(normal,.004*Math.sin(Math.PI*u))
     for(let s=0;s<sides;s++){
      const angle=2*Math.PI*s/sides

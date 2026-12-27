@@ -45,6 +45,10 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     if(view==='pallu'){
       theta=fit?Math.PI+.035:0;zoom=fit?1.51:clamp(3.72/ratio,1.3,4.1)
       panX=fit?-.162:-2.15;panY=fit?-.133:-.04
+    }else if(view==='corner'&&!fit){
+      // Keep the knot line and both adjoining rails inside the crop.
+      zoom=clamp(15.3/ratio,6.3,11.2)
+      panX=-2.335;panY=.405
     }else if(view==='border'){
       zoom=fit?6.05:7.6
       panX=fit?-.098:.09;panY=fit?-.439*radius:-.42
@@ -139,6 +143,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    if(fit!==mannequin){
     if(!fit)fabricSpin=spin
     fit=mannequin;theta=0;tilt=0;spin=!fit&&fabricSpin
+    presets.querySelector<HTMLOptionElement>('[value=corner]')!.hidden=fit
     textile.motion.rest();textile.hanging.rest();focusDetail(false)
    }
    el.parentElement!.classList.toggle('fitted',fit)
@@ -171,7 +176,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
  }
  function pan(x:number,y:number){
    const scale=(camera.top-camera.bottom)/canvas.clientHeight
-   const half=fit?radius/2:1.02
+   const half=fit?radius/2:.52
    // At macro zoom leave room for both the knot line and the endpiece.
    panX=clamp(panX-x*scale,fit?-.50:Math.min(-2.39,-2.67+camera.right),fit?.5:2.70)
    panY=clamp(panY+y*scale,-half,half)

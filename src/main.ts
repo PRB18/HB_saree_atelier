@@ -1,3 +1,6 @@
+import {editEdge} from './edge-editor'
+import {borderMM,defaultEdge,edgeNotes,layouts,validEdge} from './edge'
+import {drawRow} from './brocade'
 import {editMotif,thumbnail} from './editor'
 import {fabrics,pallus,blouses,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
 import {printTile,tile,swatch,canvas} from './weave'
@@ -43,10 +46,18 @@ function controls(z:number,spin:boolean){
 function fallback(){
  if(failed){const el=$('#static');el.innerHTML=''
  const c=canvas(420,160);c.fillStyle=b.design.colour;c.fillRect(0,0,420,160)
- const g=['#eed281','#e3e1dc','#db9267','#ffffff77'][b.design.zari];c.fillStyle=g
+ const g=['#eed281','#e3e1dc','#db9267','#ffffff77','#b58a48'][b.design.zari];c.fillStyle=g
  const w=[6,15,25][b.design.border];c.fillRect(0,0,420,w);c.fillRect(0,160-w,420,w)
  const mask=tile(b.design,g)
  for(let i=0;i<8;i++)for(let j=0;j<2;j++)printTile(c,mask,b.design,20+52*i+j*12,52+j*52,19)
+ const row=drawRow(b.design,1)
+ const chart=b.design.edge??defaultEdge
+ const strip=canvas(row.width,row.height)
+ strip.drawImage(row,0,0);strip.globalCompositeOperation='multiply'
+ strip.fillStyle=g;strip.fillRect(0,0,row.width,row.height)
+ strip.globalCompositeOperation='screen';strip.fillStyle=b.design.colour;strip.fillRect(0,0,row.width,row.height)
+ const n=Math.max(1,Math.round((160-2*w)*chart.columns/65))
+ for(let i=0;i<n;i++)c.drawImage(strip.canvas,0,w+i*(160-2*w)/n,90,(160-2*w)/n)
  el.append(c.canvas)
  el.insertAdjacentHTML('beforeend','<div>'+safe(selected(b.design).join(' · '))+'</div><p>3D is unavailable. This is a flat colour study.<br>Enable graphics acceleration to use the fitting.</p><button class="link" data-act="retry">Retry 3D preview</button>')}
 }
@@ -83,6 +94,7 @@ function sync(){
  $('.picker').classList.toggle('selected',custom);$('.picker').style.background=custom?d.colour:''
  $('.picker').style.color=custom?'white':''
  $<HTMLInputElement>('#custom').value=d.colour
+ $('#edgeSummary').textContent=layouts[d.pallu??0]
  $('#finish').textContent=borders[d.border]+' · '+finishes[d.zari]
  refresh()
 }
@@ -94,7 +106,8 @@ function design(){
  '<label class="picker" title="Custom colour">'+icon('plus')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'+
  '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">Browse all '+motifs.length+' motifs</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
  '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
- '<details class="field"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment')+'<p>Pallu</p>'+options('pallu',pallus,'segment')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+'</div></details>'
+ '<button class="edgeOpen" data-act="edge"><span>Pallu &amp; edge</span><span id="edgeSummary"></span>'+icon('arrow')+'</button>'+
+ '<details class="finishes"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment metals')+'<p>Pallu</p>'+options('pallu',pallus,'segment quickLayout')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+'</div></details>'
  const d=b.design
  const extra=d.motif>3||!!d.art
  all('.motif canvas').forEach((c,i)=>{
@@ -141,7 +154,7 @@ function validate(scroll:boolean){
 const line=(k:string,v:string)=>'<div class="listline"><span>'+k+'</span><strong>'+safe(v)+'</strong></div>'
 function brief(forPaper=false){
  const d=b.design
- return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border])+line('Zari',finishes[d.zari])+line('Pallu',pallus[d.pallu??0])+line('Blouse weave',blouses[d.blouse??0])
+ return line('Fabric',fabrics[d.fabric])+line('Colour',colourName(d.colour)+(forPaper&&!colourName(d.colour).startsWith('#')?'  ·  '+d.colour.toUpperCase():''))+line('Motif',motifName(d)+(d.art?' · '+d.art.repeat+' · '+d.art.size+'%':''))+line('Border',borders[d.border]+' · '+borderMM[d.border]+' mm')+line('Zari',finishes[d.zari])+line('Pallu',pallus[d.pallu??0])+edgeNotes(d.edge??defaultEdge,motifs).map(([k,v])=>line(k,v)).join('')+line('Blouse weave',blouses[d.blouse??0])
 }
 const sizes=()=>fields.map(([k,name])=>line(name,display(b.dims[k],b.unit)+' '+b.unit)).join('')
 function review(){
@@ -183,7 +196,7 @@ panel.addEventListener('input',e=>{
 })
 type Saved={id:string,date:number,label:string,data:Brief}
 function read():Saved[]{
- try{const a=JSON.parse(localStorage.getItem(storageKey)??'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.id==='string'&&typeof x.label==='string'&&x.data?.design):[]}
+ try{const a=JSON.parse(localStorage.getItem(storageKey)??'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.id==='string'&&typeof x.label==='string'&&x.data?.design&&(x.data.design.edge===undefined||validEdge(x.data.design.edge,motifs.length))):[]}
  catch{return []}
 }
 function write(list:Saved[]){
@@ -234,11 +247,12 @@ function importFile(){
    const file=input.files![0];if(!file||file.size>5000000)throw Error()
    const json=JSON.parse(await file.text()),d=json.consultation as Brief
    if(json.format!=='HB-1'||!d.dims||Array.isArray(d.dims)||typeof d.dims!=='object'||typeof d.design.colour!=='string'||!['cm','in'].includes(d.unit)||![d.name,d.contact,d.occasion,d.notes].every(s=>typeof s==='string'&&s.length<=1500)||!/^#[a-f0-9]{6}$/i.test(d.design.colour))throw Error()
-   for(const k of ['fabric','motif','zari','border'] as const)if(!Number.isInteger(d.design[k])||d.design[k]<0||d.design[k]>(k==='border'?2:k==='motif'?motifs.length-1:3))throw Error()
+   for(const k of ['fabric','motif','zari','border'] as const)if(!Number.isInteger(d.design[k])||d.design[k]<0||d.design[k]>(k==='border'?2:k==='motif'?motifs.length-1:k==='zari'?finishes.length-1:3))throw Error()
    for(const k of ['blouse','pallu'] as const){
     const i=d.design[k]??0
-    if(!Number.isInteger(i)||i<0||i>2)throw Error()
+    if(!Number.isInteger(i)||i<0||i>=(k==='pallu'?pallus.length:blouses.length))throw Error()
    }
+   if(d.design.edge!==undefined&&!validEdge(d.design.edge,motifs.length))throw Error()
    if(d.design.art!==undefined&&!validArt(d.design.art))throw Error()
    for(const v of Object.values(d.dims))if(!Number.isFinite(v))throw Error()
    replace(d)
@@ -269,13 +283,23 @@ document.addEventListener('click',ev=>{
    delete b.design.art;b.design.motif=+val;dirty=true;design()
    $(`[data-key=motif][data-val="${val}"]`).focus({preventScroll:true});return
   }
-  if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'|'art'>]=Number(val)
+  if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'|'art'|'edge'>]=Number(val)
   dirty=true;sync();return
  }
  if(unit){b.unit=unit as 'cm'|'in';measures();$('[data-unit="'+unit+'"]').focus({preventScroll:true});return}
  if(load!==undefined){const item=read()[+load];if(item)replace(item.data,item.id)}
  if(del!==undefined){const item=read()[+del];if(item)ask('Delete design?',item.label+' will be removed from this device.','Delete',()=>{if(write(read().filter(q=>q.id!==item.id)))saved()})}
  switch(act){
+  case 'edge':{
+    const prior=structuredClone(b.design),wasDirty=dirty
+    editEdge(panel,$('footer'),b.design,()=>{dirty=true;refresh()},keep=>{
+     if(!keep){b.design=prior;dirty=wasDirty}
+     render()
+     $('[data-act=edge]').focus()
+    })
+    $('#scroll').scrollTop=0;window.scrollTo(0,0)
+    break
+  }
   case 'library':case 'editMotif':case 'newMotif':{
     const prior=structuredClone(b.design),wasDirty=dirty
     editMotif(panel,$('footer'),b.design,act==='library'?'browse':act==='editMotif'?'edit':'blank',
