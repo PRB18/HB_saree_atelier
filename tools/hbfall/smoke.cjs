@@ -5,6 +5,7 @@ const http = require('node:http');
 const { chromium } = require('playwright');
 const base = path.resolve(__dirname, '../..');
 const baseline=process.env.STUDY==='before';
+const restored=process.env.STUDY==='restored';
 const three = path.resolve(process.env.THREE_ROOT || path.join(base, 'node_modules/three'));
 const {buildSync}=require(path.resolve(three,'../esbuild'));
 const clientLoader=buildSync({entryPoints:[path.join(base,'src/model-loader.ts')],write:false,bundle:true,
@@ -39,7 +40,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200,{'Content-Type':'text/javascript'});
     return res.end(clientLoader);
   }
-  const file = url === '/Nivi.glb' ? (baseline ? path.join(process.env.FIG,'Before.glb') : path.join(base, 'studies/hbfall/Nivi.glb'))
+  const file = url === '/Nivi.glb' ? (baseline || restored ? path.join(process.env.FIG,'Before.glb') : path.join(base, 'studies/hbfall/Nivi.glb'))
     : url === '/swatch.png' ? path.join(base,'studies/hbfall/Nivi-Thread.png')
     : url === '/live.png' && process.env.FIG ? path.join(process.env.FIG,'live.png')
     : url.startsWith('/three/') && /^[/a-zA-Z0-9_.-]+$/.test(url) && !url.includes('..')
@@ -287,6 +288,13 @@ async function verify() {
   // Identical lenses, base dyes, framing and exposure for both compressed assets.
   window.study=(name,scale)=>{
     const frames={
+      capFront:[[0,1.596,0],[0,0,.755],0],
+      capSide:[[.15,1.596,0],[.755,0,0],0],
+      capBack:[[0,1.596,0],[0,0,-.755],0],
+      capAbove:[[0,1.58,.017],[0,.889,.0001],0],
+      bare:[[0,1.596,0],[0,0,.755],0],
+      pin:[[.142,1.607,.018],[.165,.235,.328],0],
+      side:[[.1,.83,-.04],[4.4,.34,0],0],
       leftOblique:[[.058,1.217,.114],[.40,.055,-.128],1],
       rightAbove:[[.0,1.22,.126],[-.343,.574,.106],1],
       rightSide:[[-.105,1.25,.005],[-.49,.088,.14],1],
@@ -303,7 +311,8 @@ async function verify() {
       cuff:[[.089,1.26,.238],[.129,.078,.286],0]
     };
     const [center,offset,i]=frames[name];
-    const full=['front','back'].includes(name);
+    const full=['front','back','side'].includes(name);
+    model.getObjectByName('Saree').visible=name!=='bare';
     const width=Math.round((full?836:1060)*scale),height=Math.round((full?1512:664)*scale);
     renderer.setScissorTest(false);
     renderer.setSize(width,height);
@@ -344,7 +353,7 @@ async function verify() {
       const names=(process.env.ANGLES||'front back left right collar shoulder hem zari arm cuff leftOblique').split(' ');
       for(const name of names){
         const url=await page.evaluate(([n,s])=>window.study(n,s),[name,Number(process.env.SCALE||1)]);
-        fs.writeFileSync(path.join(process.env.FIG,(baseline?'before':'after')+'-'+name+'.png'),
+        fs.writeFileSync(path.join(process.env.FIG,(baseline?'before':restored?'restored':'after')+'-'+name+'.png'),
           Buffer.from(url.split(',')[1],'base64'));
       }
       await page.evaluate(()=>window.releasePreview());

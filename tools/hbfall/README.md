@@ -6,7 +6,32 @@ The shared Three.js loader in `src/model-loader.ts` accepts either embedded byte
 
 For the black and maroon look, load `Nivi-Thread.png` as a linear, repeating Three.js texture with `flipY=false`. Pass it to `setWovenMotif(material, tile, threadHex)` from the same module for each saree slot. Its red, green and blue channels control the field, border and pallu yarns. The live colour remains on `material.color`. Use `setWovenMotif(material, null)` to switch back to plain silk before assigning a conventional colour map. The optional swatch is separate from the neutral GLB. The viewer applies the finish only to models marked `nivi-silk`.
 
-## Rebuild
+## Shoulder fitting
+
+The current Nivi files use the closed waist and collar from `3d9c924`. The shoulder pass edits positions on the existing sleeve heads, shoulder seam and the pallu at stations 252 through 284. It keeps both UV sets, all material assignments, the six live slots and both packed maps. The shoulder, pin and silhouette comparisons use the compressed files at matched camera positions. The pin sheet also hides the saree for a direct view of the two sleeve heads.
+
+Use an empty FIG directory, Blender 5.3.1 on PATH, system Python with NumPy, SciPy and Pillow, and the same Chrome, Playwright and Three.js setup as below. Read the original files straight from Git to avoid fitting the shoulders twice.
+
+```powershell
+$env:PYTHON_BIN=(Get-Command python).Source
+python -c "import os,pathlib,subprocess; root=pathlib.Path(os.environ['FIG']); [(root/('Before.'+ext)).write_bytes(subprocess.check_output(['git','show','3d9c924:studies/hbfall/Nivi.'+ext])) for ext in ('blend','glb')]"
+blender -b --factory-startup --python-exit-code 1 "$env:FIG/Before.blend" -P tools/hbfall/shoulder.py
+if ($LASTEXITCODE) { throw 'Shoulder fitting failed' }
+$env:ANGLES="capFront capSide capBack capAbove pin bare front side back"
+$env:SCALE="1.25"
+$env:STUDY="restored"
+node tools/hbfall/smoke.cjs
+$env:STUDY="after"
+node tools/hbfall/smoke.cjs
+$env:STUDY="shoulders"
+python tools/hbfall/compare.py
+$env:STUDY=$null
+$env:ANGLES=$null
+```
+
+The export checks the two shoulder outlines, compares the blouse intersections to the original, and reopens the compressed GLB to test the continuous cloth, the concealed waist edge and the original WebP data. The five earlier comparison sheets and browser screenshots below document the pre-shoulder fitting.
+
+## Rebuild the earlier closed-waist fitting
 
 Use Blender 5.3, system Python with NumPy, SciPy and Pillow, and an empty scratch directory in the FIG environment variable. Run the following from the repository root. Blender must be on PATH. The fitted starting form is included so regenerating the cloth does not require the original HBFall project. The optional sculpt script records how that form was derived from the original Clay.blend.
 
