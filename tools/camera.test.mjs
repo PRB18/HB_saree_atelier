@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,BoxGeometry} from 'three'
-import {cameraGuide,keepInView,zoomFocus,zoomReturn,fromScale,toScale,zoomStep} from '../src/camera.ts'
+import {cameraGuide,keepInView,zoomFocus,zoomReturn,fromScale,toScale,zoomStep,orbitDelta} from '../src/camera.ts'
 
 test('magnification steps and logarithmic slider agree across the zoom range',()=>{
  for(const z of [.6,.8,1,1.2,1.5,2,3,6,8,12]){
@@ -45,5 +45,15 @@ test('the camera follows the rotated surface, including translated parents',()=>
   const safe=keepInView(points,yaw,pitch,20,-10,.1,.2)
   assert(Math.abs(safe.x-expectedX)<.04&&Math.abs(safe.y-expectedY)<.06)
   assert.deepEqual(keepInView(points,yaw,pitch,expectedX,expectedY,.1,.2),{x:expectedX,y:expectedY})
+ }
+})
+
+test('orbit travel stays consistent at high zoom and across wheel event sizes',()=>{
+ for(const width of [320,390,820,1600]){
+  assert.equal(orbitDelta(Math.min(width,840),width,1),2*Math.PI)
+  const close=orbitDelta(100,width,12)
+  assert(close>orbitDelta(100,width,1)*.72)
+  assert(Math.abs(close-10*orbitDelta(10,width,12))<1e-10)
+  assert.equal(close,-orbitDelta(-100,width,12))
  }
 })

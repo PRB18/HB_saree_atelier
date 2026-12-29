@@ -10,8 +10,10 @@ const {resolve}=require('node:path'),{pathToFileURL}=require('node:url'),assert=
   await page.waitForSelector('.loading',{state:'hidden',timeout:24000})
   await page.click('[data-act=cloth]')
   for(let f=0;f<4;f++){
+   await page.click('[data-tab=fabric]')
    await page.locator('[data-key=fabric]').nth(f).click()
    await page.locator('[data-key=colour]').nth([0,4,1,6][f]).click()
+   await page.click('[data-tab=motif]')
    await page.locator('[data-key=motif]').nth([0,1,2,3][f]).click()
    const stats=await page.evaluate(async f=>{
     const el=document.querySelector('#scene'),c=document.createElement('canvas')

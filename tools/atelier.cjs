@@ -92,7 +92,7 @@ async function sweep(page){
      const label=width+'x'+height+(full?'-expanded':'')
      if(mobile)assert(await page.evaluate(()=>{
       const bounds=selector=>document.querySelector(selector).getBoundingClientRect()
-      const canvas=bounds('#scene')
+      const canvas=bounds('#view')
       return bounds('#viewtop').bottom<=canvas.top&&canvas.bottom<=bounds('.controls').top
      }),'toolbar overlap at '+label)
      const faults=await sweep(page)

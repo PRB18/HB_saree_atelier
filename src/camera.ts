@@ -65,3 +65,10 @@ export function zoomFocus(x:number,y:number,oldScale:number,newScale:number,
  const amount=oldScale-newScale
  return {x:x+anchorX*amount-dx*newScale,y:y-anchorY*amount+dy*newScale}
 }
+
+// A swipe remains useful on a close-up. Cap the physical travel on
+// wide monitors and reduce sensitivity only a little at deep zoom.
+export function orbitDelta(pixels:number,width:number,zoom:number){
+ const travel=Math.min(840,Math.max(width,300))*(1+.105*Math.log2(Math.max(zoom,1)))
+ return 2*Math.PI*pixels/travel
+}

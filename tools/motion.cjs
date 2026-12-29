@@ -37,7 +37,7 @@ const assert=require('node:assert/strict')
   await timed('Fitted hem and train')
   await click('[data-act=pause]')
   for(const preset of ['pallu','border','detail','full']){
-    await page.selectOption('#preset',preset,{timeout:4000})
+    await click(preset==='full'?'[data-act=reset]':'[data-closeup='+preset+']')
     await page.waitForTimeout(800)
     const [frame,pixels]=await sample()
     assert(pixels>300,preset+' outside viewport')

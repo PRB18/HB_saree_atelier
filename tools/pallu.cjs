@@ -28,7 +28,7 @@ const selections=[
   await page.waitForSelector('.loading',{state:'hidden',timeout:30000})
   page.setDefaultTimeout(7500)
   const click=s=>mobile?page.tap(s):page.click(s)
-  const act=a=>click('[data-act='+a+']')
+  const act=async a=>{if(a==='edge')await click('[data-tab=border]');await click('[data-act='+a+']')}
   const choose=(k,i)=>click('[data-key='+k+'][data-val="'+i+'"]')
   const trim=(k,i)=>click('[data-trim='+k+'][data-index="'+i+'"]')
   const tab=i=>trim('page',i)
@@ -72,7 +72,8 @@ const selections=[
    await click('#cancelEdge');assert(angled===await pixels(),'cancel should preserve the camera and restore materials')
    await act('reset')
    for(const [name,colour,fabric,motif,layout,flower,scale,columns,band,border,zari,transition,frame,width,style,density,match] of selections){
-    await choose('fabric',fabric);await choose('motif',motif);await page.fill('#custom',colour)
+    await click('[data-tab=fabric]');await choose('fabric',fabric);await page.fill('#custom',colour)
+    await click('[data-tab=motif]');await choose('motif',motif)
     await act('edge');await click('#inspectEnd')
     if(name==='emerald'){
      await trim('pallu',0);await tab(1);await trim('border',2);await trim('zari',0)
@@ -94,7 +95,7 @@ const selections=[
      await tab(1);await changed(()=>trim('transition',1));await trim('transition',transition)
      await changed(()=>fill('frameWidth',24));await fill('frameWidth',width)
      await changed(()=>trim('zari',1));await trim('zari',zari)
-     await camera('full');await orbit(8);await tab(2)
+     await act('reset');await orbit(8);await tab(2)
      await changed(()=>trim('style',3));await changed(()=>trim('style',0))
      await changed(()=>trim('match',1));await trim('match',match)
      await shot('form-rear');await act('cloth')

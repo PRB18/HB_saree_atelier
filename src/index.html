@@ -1,68 +1,91 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#faf9f5"><title>HB · Saree Atelier</title><style>/*CSS*/</style></head>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#faf6f0"><title>HB · Saree Atelier</title><style>/*CSS*/</style></head>
 <body>
 <header>
  <div class="brand"><span>HB</span><i></i>Saree Atelier</div>
- <nav aria-label="Consultation steps"></nav>
- <div class="actions"><button data-act="saved" data-icon="bookmark" aria-label="Saved designs"><span>Saved designs</span></button><button data-act="new" data-icon="new" title="New consultation" aria-label="New consultation"></button></div>
+ <nav id="steps" aria-label="Consultation steps"></nav>
+ <div class="actions">
+  <button data-act="menu" data-icon="menu" aria-label="Design menu" aria-controls="steps" aria-expanded="false"></button>
+  <button data-act="saved" data-icon="bookmark" aria-label="Saved designs"><span>Saved designs</span></button>
+  <button data-act="new" data-icon="plus" aria-label="New design"><span>New design</span></button>
+ </div>
 </header>
 <main>
- <section id="studio" aria-label="3D preview">
-  <div id="view"><div class="shadow"></div><canvas id="scene" aria-label="Interactive saree. Scroll or pinch to zoom. Drag up and down to move, sideways to rotate. When zoomed, choose Pan or Rotate for dragging and arrow keys. Use plus and minus to zoom, Space to turn, and Home to reset." tabindex="0"></canvas><div id="static" hidden></div></div>
+ <section id="studio" aria-label="3D preview" data-backdrop="room">
+  <div id="view"><div class="shadow"></div><div id="static" hidden></div></div>
+  <canvas id="scene" aria-label="Interactive saree. Drag sideways or use left and right to rotate at any zoom. Scroll, pinch or use plus and minus to zoom. Drag vertically to move. Use Pan for free movement, Space to turn, and Home to reset." tabindex="0"></canvas>
   <div id="viewtop">
    <span class="tag">Fitting room</span>
-   <div class="mode" hidden role="group" aria-label="Preview mode">
-    <button data-act="form">Draped</button><button data-act="cloth">Fabric</button>
+   <div class="mode glass" role="group" aria-label="Preview mode">
+    <button data-act="form" data-icon="dress">Draped</button><button data-act="cloth" data-icon="wave">Floating</button>
    </div>
-   <div>
-    <div class="lens">
-     <button data-act="detail" aria-pressed="false" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6M7 10h6"/><path class="zoom-cross" d="M10 7v6"/></svg><span>Detail</span></button>
-     <label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label>
+   <div class="utilities">
+   <div class="lens glass">
+    <button data-act="detail" aria-pressed="false" data-icon="lens"><span>Detail</span></button>
+    <label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label>
+   </div>
+
+    <div class="setting">
+     <button class="glass" id="setting" data-icon="sliders" aria-expanded="false" aria-controls="appearance" aria-label="Studio backdrop and mannequin"></button>
+     <div id="appearance" hidden>
+      <div role="group" aria-label="Backdrop">
+       <strong>Backdrop</strong>
+       <button data-act="room" aria-pressed="true"><i></i>Sunlit studio</button>
+       <button data-act="velvet" aria-pressed="false"><i></i>Green velvet</button>
+       <button data-act="ivory" aria-pressed="false"><i></i>Ivory</button>
+      </div>
+      <div role="group" aria-label="Mannequin finish">
+       <strong>Mannequin</strong>
+       <button data-act="black" aria-pressed="true"><i></i>Matte black</button>
+       <button data-act="bronze" aria-pressed="false"><i></i>Bronze</button>
+      </div>
+     </div>
     </div>
-    <button data-act="pause" class="icon" aria-label="Pause fabric motion"></button>
-    <button data-act="full" class="icon" data-icon="expand" aria-label="Expand preview"></button>
+    <button data-act="pause" class="glass" aria-label="Pause fabric motion"></button>
+    <button data-act="full" class="glass" data-icon="expand" aria-label="Expand preview"></button>
    </div>
   </div>
   <div class="loading" role="status">Preparing silk…</div>
-  <div id="closeups" role="group" aria-label="Textile details" hidden>
-   <button data-closeup="border" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Zari border</button>
-   <button data-closeup="detail" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Weave</button>
-   <button data-closeup="pallu" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas>Pallu</button>
-  </div>
-  <div class="controls">
-   <div class="setting">
-    <button id="setting" aria-expanded="false" aria-controls="appearance" aria-label="Studio backdrop and mannequin"><i></i>Studio<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
-    <div id="appearance" hidden>
-     <div role="group" aria-label="Backdrop">
-      <strong>Backdrop</strong>
-      <button data-act="velvet" aria-pressed="true"><i></i>Green velvet</button>
-      <button data-act="ivory" aria-pressed="false"><i></i>Ivory</button>
-     </div>
-     <div role="group" aria-label="Mannequin finish">
-      <strong>Mannequin</strong>
-      <button data-act="black" aria-pressed="true"><i></i>Matte black</button>
-      <button data-act="bronze" aria-pressed="false"><i></i>Antique bronze</button>
-     </div>
-    </div>
+  <div class="inspection">
+   <div id="closeups" role="group" aria-label="Textile details" hidden>
+    <button data-closeup="border" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas><span>Border</span></button>
+    <button data-closeup="detail" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas><span>Weave</span></button>
+    <button data-closeup="pallu" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas><span>Pallu</span></button>
    </div>
-   <span class="hint"><span id="dragHint">↔ Rotate · ↕ Move</span><span class="wheelHint">Scroll to zoom</span><span class="touchHint">Pinch to zoom</span></span>
-   <div class="dock">
-    <div id="gesture" role="group" aria-label="Zoomed drag and arrow keys" hidden>
-     <button data-act="pan" aria-pressed="true">Pan</button>
-     <button data-act="rotate" aria-pressed="false">Rotate</button>
+  </div>
+    <div id="gesture" class="glass" role="group" aria-label="Drag mode" hidden>
+     <button data-act="rotate" data-icon="orbit" aria-label="Rotate" aria-pressed="true">Rotate</button>
+     <button data-act="pan" data-icon="move" aria-label="Pan" aria-pressed="false">Pan</button>
     </div>
+  <div class="controls">
+   <div class="dock glass">
+    <button data-act="spin" data-icon="spin" aria-label="Auto-rotate" aria-pressed="false">360°</button>
+    <i></i>
     <div class="magnify" role="group" aria-label="Magnification">
      <button data-act="minus" data-icon="minus" aria-label="Zoom out"></button>
      <input id="scale" aria-label="Zoom level" type="range" min="-2" max="10" step=".01" value="0" aria-valuetext="100%">
      <button data-act="plus" data-icon="plus" aria-label="Zoom in"></button>
      <button id="zoom" data-act="fit" aria-label="Fit to view" title="Fit to view">100%</button>
     </div>
-    <i></i><button data-act="spin" data-icon="spin" aria-label="Auto-rotate" aria-pressed="false"></button>
-    <button data-act="reset" data-icon="reset" aria-label="Reset view"></button>
+    <i></i><button data-act="reset" data-icon="reset" aria-label="Reset view"></button>
    </div>
+   <div class="hint"><span id="dragHint">Drag to rotate</span><span class="wheelHint">Scroll to zoom</span><span class="touchHint">Pinch to zoom</span></div>
   </div>
  </section>
  <aside aria-label="Consultation">
+  <button data-act="sheet" aria-label="Expand controls" aria-expanded="false" data-icon="down"></button>
+  <div id="designHead">
+   <div class="row"><h1 tabindex="-1">Design your saree</h1><div class="history">
+    <button data-act="undoDesign" data-icon="undo" aria-label="Undo design change" disabled></button>
+    <button data-act="redoDesign" data-icon="redo" aria-label="Redo design change" disabled></button>
+   </div></div>
+   <div class="categories" role="tablist" aria-label="Customise your saree">
+    <button role="tab" id="tab-fabric" aria-controls="panel" data-tab="fabric">Fabric</button>
+    <button role="tab" id="tab-motif" aria-controls="panel" data-tab="motif">Motifs</button>
+    <button role="tab" id="tab-border" aria-controls="panel" data-tab="border">Pallu &amp; border</button>
+    <button role="tab" id="tab-blouse" aria-controls="panel" data-tab="blouse">Blouse</button>
+   </div>
+  </div>
   <div id="scroll"><div id="panel"></div></div>
   <footer></footer>
  </aside>

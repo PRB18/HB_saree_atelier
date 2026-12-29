@@ -43,7 +43,11 @@ function normalize(text){
    const metrics=()=>scene.evaluate(c=>{
     const a=document.createElement('canvas')
     a.width=216;a.height=190
-    const g=a.getContext('2d');g.drawImage(c,0,0,a.width,a.height)
+    // Use the working frame for silhouette comparisons, excluding the
+    // additional image behind the toolbar and the close-up strip.
+    const g=a.getContext('2d'),safe=document.querySelector('#view')
+    const sx=c.width/c.clientWidth,sy=c.height/c.clientHeight
+    g.drawImage(c,safe.offsetLeft*sx,safe.offsetTop*sy,safe.clientWidth*sx,safe.clientHeight*sy,0,0,a.width,a.height)
     const px=g.getImageData(0,0,a.width,a.height).data
     let covered=0,x=0,y=0,hash=0,shoulder=0,upper=0
     for(let i=3;i<px.length;i+=4)if(px[i]>125){
@@ -78,7 +82,7 @@ function normalize(text){
     const r=c.getBoundingClientRect()
     c.dispatchEvent(new WheelEvent('wheel',{deltaY,clientX:r.left+x*r.width,clientY:r.top+y*r.height,cancelable:true}))
    },[deltaY,x,y])
-   assert.equal(await spin(),mobile?'false':'true')
+   assert.equal(await spin(),'false')
    await act('reset')
    if(!mobile)await act('pause')
    await settle()
@@ -106,9 +110,9 @@ function normalize(text){
     await rail.press('Home');await settle()
     assert.equal(await zoom(),100)
     const box=await rail.boundingBox()
-    await page.mouse.click(box.x+box.width/2,box.y+box.height*.28)
+    await page.mouse.click(box.x+box.width*.72,box.y+box.height/2)
     await settle()
-    assert(await zoom()>300,'upper part of the slider should magnify')
+    assert(await zoom()>300,'right part of the slider should magnify')
     await act('fit');await settle()
     for(let i=0;i<12;i++)await wheel(-1)
     await settle()
@@ -118,7 +122,7 @@ function normalize(text){
     await wheel(2)
     assert(await zoom()<900,'wheel jumped to the end of the preset transition')
     await act('reset');await settle()
-    await page.mouse.move(74,192)
+    await page.mouse.move(240,232)
     await page.mouse.wheel(0,-100);await settle()
     assert(await zoom()>100)
    }else{
@@ -140,7 +144,8 @@ function normalize(text){
     await session.detach()
    }
    assert(await page.isVisible('#gesture'))
-   await act('rotate');await frame()
+   assert.equal(await page.getAttribute('[data-act=rotate]','aria-pressed'),'true','drag must rotate by default after zoom')
+   await frame()
    const oldZoom=await zoom(),beforeTurn=await metrics()
    await drag(64,4)
    assert.notEqual((await metrics()).hash,beforeTurn.hash)
@@ -181,14 +186,16 @@ function normalize(text){
    const back=await metrics()
    // The whole silhouette is centred in both views. The neck is offset
    // to the right only in the rear view, opposite the train.
-   assert(back.shoulder>start.shoulder+4,'zooming out of pallu should retain the rear view')
+   assert(back.shoulder>start.shoulder+4,'zooming out of pallu should retain the rear view '+JSON.stringify([start.shoulder,back.shoulder]))
    await act('reset');await settle()
    assert.equal(await zoom(),100)
    assert(!await page.isVisible('#gesture'))
    assert(Math.abs((await metrics()).x-start.x)<2)
    await act('cloth');await settle()
    await wheel(-180);await settle()
-   await act('rotate');await scene.press('ArrowRight');await settle()
+   assert.equal(await page.getAttribute('[data-act=rotate]','aria-pressed'),'true')
+   await drag(72,1)
+   await scene.press('ArrowRight');await settle()
    assert((await metrics()).covered>150)
    await act('form');await settle()
    assert.equal(await zoom(),100)

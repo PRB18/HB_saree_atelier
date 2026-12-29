@@ -6,28 +6,28 @@ Run the build instructions below or use the standalone release. The ready-to-ope
 
 ## Running a consultation
 
-Design opens in **Draped** with a slow turn. Tap the fitting or select a control to stop. The rotate button restarts it. The separate play button controls fabric movement. Under reduced motion both start still. Choose **Fabric** for the suspended cloth study.
+Design opens with a front view. Use **Draped** for the mannequin or **Floating** for the suspended saree. Both wait for you to start a turn. Select **360°** for a continuous turn and tap the preview to stop. The separate play and pause control adjusts the breeze.
 
-Open **Studio** in the lower left to switch between green velvet and ivory, or between matte black and antique bronze. These are viewing preferences for the current page. The consultation file stores the textile choices independently. Select **Zari border**, **Weave** or **Pallu** to inspect the current design. Select the same thumbnail again or choose **Full view** to return.
+The sliders icon opens the sunlit studio, green velvet and ivory backdrops. On the mannequin, you can also choose matte black or bronze. These viewing preferences stay separate from the saved design. Select **Border**, **Weave** or **Pallu** for a close-up. Select the same thumbnail again to return.
 
-1. Select a fabric, colour, motif, border width and zari finish. The plus sign beside the colour palette opens the system colour picker. Drag sideways to rotate the preview or up and down to move it. Scroll the mouse wheel or pinch with two fingers to zoom.
-2. Choose **Details** to record blouse and sleeve lengths, then saree length and width in centimetres or inches. The reference cloth is 550 × 115 cm. Client information is optional.
-3. Open **Fitting** to rotate the fixed form. Return to Design and choose the floating fabric for live colours and motifs. The plus sign in the header starts a new consultation.
+1. Choose a weave and colour in **Fabric**. The eyedropper opens the system colour picker. Use **Motifs**, **Pallu & border** and **Blouse** in any order. Select **Edges & tassels** for detailed finishing. Undo and redo cover the last 40 design changes. On a phone, the menu includes those actions and the arrow beside the tabs expands the editor.
+2. Use **Measurements** to record blouse and sleeve lengths, then the saree length and width in centimetres or inches. The reference cloth is 550 × 115 cm. Client information is optional.
+3. Open **Fitting** for a summary and printable consultation sheet. The display form stays the same size. **Save** stores a design in the current browser. In **Saved designs**, use **Download current file** and **Import file** to transfer a consultation between locations.
 4. Use Print / PDF on the fitting page for a sheet with the front view, choices, measurements and client notes. If the print dialog includes browser headers and footers, turn them off to omit the local file path. Long notes can flow onto a second sheet.
 
-Scroll or pinch over a detail, use the **+** and **−** buttons or drag the desktop zoom slider. Double-click or double-tap the cloth to inspect that spot at 300%. Repeat to fit the whole piece. Use **Pan** to move around the fabric or **Rotate** to turn at the same magnification. Two fingers together pan while zoomed in. Press the percentage to recentre the whole drape at its current angle. Choose **Reset view** to return to the front.
+Drag sideways or swipe horizontally on a trackpad to rotate at any zoom. Drag vertically to shift the garment. Scroll or pinch over a detail, use the **+** and **−** buttons or drag the desktop zoom slider. Double-click or double-tap the cloth to inspect that spot at 300%. Repeat to fit the whole piece. Use **Pan** to move around the fabric or **Rotate** to turn at the same magnification. Two fingers together pan while zoomed in. Press the percentage to recentre the whole drape at its current angle. Choose **Reset view** to return to the front.
 
 With the preview focused, use + and − to zoom from 60% to 1200%. The arrow keys rotate and tilt in full view. When zoomed in, they follow the selected Pan or Rotate control. Space toggles continuous rotation, Home resets the view and Escape exits expanded view. Reduced motion preferences disable the initial fabric movement. When WebGL 2 is unavailable the site shows a flat study and preserves data entry. Retry 3D preview after restoring graphics support.
 
 ### Blouse colours
 
-Select **Draped**, then open **Finishing**. The raw silk defaults to a deeper shade of the saree. Its border follows the zari choice. Change **Blouse**, **Border**, **Embroidery** and **Tassels** individually. Reset colours returns the blouse to automatic matching and restores the garnet accents. Saved designs, HB-1 files and print summaries retain custom colours. Earlier blouse choices use the same three indices and now select raw silk, matte silk and velvet.
+Select **Blouse** in Design. The raw silk defaults to a deeper shade of the saree. Its border follows the zari choice. Change **Blouse**, **Border**, **Embroidery** and **Tassels** individually. **Match saree** returns the blouse to automatic matching and restores the garnet accents. Saved designs, HB-1 files and print summaries retain custom colours. Earlier blouse choices use the same three indices and now select raw silk, matte silk and velvet.
 
 ## Motif studio
 
-Select **Browse all 20 motifs** in Design to explore the collection. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
+Select **Motifs** in Design to explore the collection. Open **Motif library** for filters and saved motifs. Choose an artwork and select **Edit selected motif**, or start with **New motif** on the main screen. The pen, eraser, mirrored drawing and stamps work with mouse, touch or pen input. Focus the tile and use the arrow keys plus Space to place keyboard marks. A stamp uses the design selected in the stamp menu. Adjust the repeat layout, size, rotation and spacing while viewing the fabric. Apply motif keeps the work in the current consultation. Save to library keeps a separate named copy for future consultations. Cancel restores the previous consultation motif.
 
-Use **Detail** to inspect the garment. Drag to pan, or focus the viewer and use the arrow keys. **Full view** returns to normal rotation. Select **Draped** to check the fitted silhouette without leaving the design screen.
+In **Floating**, open the detail menu to inspect the fabric. When zoomed in, select **Pan** to move the fabric horizontally and vertically. Select **Draped** to check the fitted silhouette without leaving the design screen.
 
 ### Research behind the collection
 
@@ -50,7 +50,7 @@ The fabric studies, palette and motifs are illustrative starting points. Select 
 
 The rectangular UV chart runs from the tucked end at U = 1 to the pallu at U = 0. Its bounds correspond to 5.50 × 1.15 m. The browser generates colour, motifs and zari at runtime. On form and Fitting use the [compressed Nivi model](tools/hbfall/README.md) with a separate fitted atlas for the body motifs. The live colour and edge controls apply to both the hanging fabric and the mannequin.
 
-### Fabric view
+### Floating view
 
 In full view, hold Shift while dragging vertically with a mouse to tilt the fabric. With the canvas focused, use four up or down arrow presses for the top or underside and four right arrow presses for the pallu end. Press Home to reset. Reduced motion starts with the fabric at rest. Press Play to enable movement.
 
@@ -88,7 +88,8 @@ The optional local server listens on 127.0.0.1 port 4173. It serves the site at 
 - `src/index.html` and `src/app.css` provide the layout. Use the built HTML for viewing.
 - `src/studio.ts` prepares the HDR environment and switches lighting between the fitting and the hanging fabric. `src/closeups.ts` renders the detail buttons from the live materials using the same WebGL context.
 - `build.mjs` inlines the models, both WebP backdrops, fonts and bundled script. Third-party licence notices are included in the generated HTML.
-- Run `node tools/atelier.cjs` after building to test both finishes, backdrop colour isolation, close-up updates and full-turn clearance. Use `node tools/flight-motion.cjs` for the initial turn, touch stop and fabric motion. Run `node tools/camera.cjs` for interrupting transitions, zoom limits, pinch, mode switches and a complete turn at maximum zoom.
+- Run `node tools/workspace.cjs` for the desktop and mobile editor, tab navigation, undo and redo, trackpad rotation, stable zoom controls and layout checks.
+- Run `node tools/atelier.cjs` after building to test both finishes, backdrop colour isolation, close-up updates and full-turn clearance. Use `node tools/flight-motion.cjs` for user-initiated turns, touch stop and fabric motion. Run `node tools/camera.cjs` for interrupting transitions, zoom limits, pinch, mode switches and a complete turn at maximum zoom.
 - `tools/domain.test.mjs` tests units, defaults, validation and summaries. For optional end-to-end testing, install Playwright locally with `npm install --no-save --package-lock=false playwright` and use an installed Chrome browser. Run `node tools/browser.cjs` and `node tools/editor.cjs` after building. It uses synthetic data in isolated contexts and writes screenshots and a test PDF to `qa-output`.
 
 ## Release
@@ -139,4 +140,3 @@ node tools/board.cjs HBFall/review checker
 The 840 g whole-saree mass is a working estimate for a heavy silk. A [Kanchipuram handloom listing](https://sriharidevsilks.com/en-us/products/shs11219-kanchipuram-pure-handloom-silk-sari) quotes 950 g with an attached 80 cm blouse piece. We distribute the estimate across the original vertices. The selected solve uses gravity of 9.81 m/s², 15 quality steps, seven collision steps, self-contact and angular bending stiffness of 0.0015. These parameters are artistic approximations. The final pose transfers solver motion to the pre-pleated surface and corrects contact under the shoulder tack. The front fan and the section on the floor retain their original control points. The final blouse includes further cuff and sleeve-seam finishing.
 
 The stretch check divides the 3D length of each unique edge on the triangulated centre surface by its UV length in metres. It counts each edge once and omits the reverse and rim. A value below 1 means compression. The constrained numerical pass follows Blender's stretch minimizer and rejects flipped triangles. The UV solve uses the centre surface after thickening, and both sides share the same chart. The upper and lower bounds of the whole rectangular chart do not guarantee uniform local scale.
-

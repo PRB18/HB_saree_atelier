@@ -4,8 +4,8 @@ fs.mkdirSync('qa-output',{recursive:true})
 async function checkMobileFit(page,bounds){
  const scene=page.locator('#scene')
  const clear=async()=>{
-  const [top,canvas,bottom]=await Promise.all(['#viewtop','#scene','.controls'].map(s=>page.locator(s).boundingBox()))
-  assert(top.y+top.height<=canvas.y&&canvas.y+canvas.height<=bottom.y,'mobile toolbars must stay outside the canvas')
+  const [top,canvas,bottom]=await Promise.all(['#viewtop','#view','.controls'].map(s=>page.locator(s).boundingBox()))
+  assert(top.y+top.height<=canvas.y&&canvas.y+canvas.height<=bottom.y,'mobile toolbars must stay outside the frame used for fitting')
  }
  await clear()
  for(const tilt of [null,'ArrowUp','ArrowDown']){
@@ -115,7 +115,7 @@ for(const mode of ['desktop','mobile','fallback']){
  },fallback)
  const click=async s=>{const el=page.locator(s).first();return mobile?el.tap():el.click()}
  const act=a=>click('[data-act='+a+']')
- const nav=i=>click('nav [data-step="'+i+'"]')
+ const nav=async i=>{if(mobile)await act('menu');await click('nav [data-step="'+i+'"]')}
  const shot=async n=>{await page.waitForTimeout(150);await page.screenshot({path:'qa-output/'+n+'.png'})}
  const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await page.goto(url);await page.waitForSelector('.loading',{state:'hidden',timeout:18000})
@@ -143,10 +143,12 @@ for(const mode of ['desktop','mobile','fallback']){
   console.log('Cloth frame',await page.evaluate(()=>[window._calls,window._tris]))
   await act('reset')
   for(const key of ['fabric','colour','motif']){
+   if(key==='motif')await click('[data-tab=motif]')
    const was=await pixels()
    await click(key==='colour'?'[aria-label="Aubergine"]':'[data-key='+key+'][data-val="2"]')
    assert.notEqual((await pixels())===was,true)
   }
+  await click('[data-tab=fabric]')
   await page.fill('#custom','#2c4372')
   assert.equal(await page.textContent('#selected'),'#2C4372')
  }
@@ -162,7 +164,7 @@ for(const mode of ['desktop','mobile','fallback']){
  assert(!await page.isVisible('.expanded'))
  await act('reset')
  if(mobile)await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight))
- await click('summary')
+ await click('[data-tab=border]')
  await click('[data-key=border][data-val="2"]');await click('[data-key=zari][data-val="1"]')
  await click('footer .primary')
  assert.deepEqual(await page.locator('[data-dim]').evaluateAll(list=>list.map(e=>e.dataset.dim)),['blouse','sleeve','length','width'])
@@ -193,9 +195,10 @@ for(const mode of ['desktop','mobile','fallback']){
  await act('spin');await page.waitForTimeout(180);await act('reset')
  await nav(0)
  assert.equal(await page.getAttribute('[data-act=form]','aria-pressed'),'true')
+ await click('[data-tab=fabric]')
  await click('[aria-label="Midnight blue"]')
  await shot(mode+'-switch')
- await click('.finishes summary')
+ await click('[data-tab=blouse]')
  const dyes={Blouse:'#f5dfb7',Border:'#de9c36',Embroidery:'#701234',Tassels:'#2f9b83'}
  const dye=k=>'[data-dye="'+k+'"]'
  for(const [k,v] of Object.entries(dyes)){

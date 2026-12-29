@@ -1,14 +1,25 @@
 import {editEdge} from './edge-editor'
-import {borderMM,defaultEdge,edgeNotes,layouts,validEdge} from './edge'
+import {borderMM,defaultEdge,edgeNotes,validEdge} from './edge'
 import {drawRow} from './brocade'
 import {editMotif,thumbnail} from './editor'
 import {blouseParts,blouseDyes,validDyes,fabrics,pallus,blouses,motifs,motifName,validArt,borders,finishes,colours,colourName,fields,empty,errors,display,toCm,garmentValues,selected,type Brief,type Dim,type Design} from './domain'
-import {printTile,tile,swatch,canvas} from './weave'
+import {printTile,tile,canvas} from './weave'
 import {viewer} from './view'
 
 const $=<E extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<E>(s)!
 const all=(s:string)=>Array.from(document.querySelectorAll<HTMLElement>(s))
 const icons:Record<string,string>={
+ menu:'M3 6h18M3 12h18M3 18h18',
+ dress:'M9 3h6l-1 2 4 2-3 5 4 9H5l4-9-3-5 4-2zM9 12h6',
+ wave:'M2 8c5-9 15 8 20-1M2 13c5-9 15 8 20-1M2 18c5-9 15 8 20-1',
+ sliders:'M3 7h4m4 0h10M3 17h11m4 0h3M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m7 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ move:'M3 12h18M12 3v18M6 9l-3 3 3 3m12-6 3 3-3 3M9 6l3-3 3 3M9 18l3 3 3-3',
+ orbit:'M6 7c-6 2-6 9 6 9s13-7 3-9H9m3-3L9 7l3 3M12 13v7',
+ lens:'M17 17l5 5M2 10a8 8 0 1 0 16 0 8 8 0 1 0-16 0M6 10h8M10 6v8',
+ undo:'M3 11l5-5M3 11l5 5M3 11h10q7 0 7 7',
+ redo:'M21 11l-5-5M21 11l-5 5M21 11h-10q-7 0-7 7',
+ pen:'M15 5l4 4M4 16 17 3l4 4L8 20l-5 1Z',
+ dropper:'M14 5l5 5M12 7l5 5M13 8l-9 9-1 4 4-1 9-9M14 6l3-3a2.8 2.8 0 0 1 4 4l-3 3',
  minus:'M5 12h14',
  bookmark:'M6 4Q6 3 7 3H17Q18 3 18 4V21L12 17L6 21Z',new:'M5 12H19M12 5V19',
  cube:'M12 2L21 7V17L12 22L3 17V7ZM3 7L12 12L21 7M12 12V22M8 4L16.7 9',
@@ -28,7 +39,7 @@ let b=empty(),step=0,invalid=false,dirty=false,failed=false,airOn=!matchMedia('(
 let view:Awaited<ReturnType<typeof viewer>>|undefined
 let id='',revision=0,onForm=true
 const studio=$('#studio'),panel=$('#panel'),modal=$<HTMLDialogElement>('dialog'),storageKey='hb.saree.studio.v1'
-const samples=fabrics.map((_,i)=>swatch(i))
+
 const toast=(s:string)=>{
  const t=$('#toast');t.textContent=s;t.hidden=false
  const n=++revision;setTimeout(()=>{if(n===revision)t.hidden=true},3400)
@@ -69,14 +80,14 @@ function fallback(){
 }
 function failure(){
  toggleSetting(false)
- $('#closeups').hidden=true
+ $('.inspection').hidden=true
  studio.classList.remove('fitted')
  failed=true;$('#static').hidden=false;$('#scene').hidden=true;$('.controls').hidden=true;$('.loading').hidden=true;$('.shadow').hidden=true;$('#viewtop').hidden=true
  if(studio.classList.contains('expanded'))expand()
  fallback()
 }
 function refresh(){
- const switchable=step===0&&!Object.keys(errors(b)).length
+ const switchable=step===0
  const form=step>0||(switchable&&onForm)
  $('.mode').hidden=!switchable
  $('.tag').hidden=switchable
@@ -86,68 +97,127 @@ function refresh(){
  if(failed)fallback()
  else view?.update(b,form)
 }
+type Section='fabric'|'motif'|'border'|'blouse'
+let section:Section='fabric',editing=false
+const undo:Design[]=[], redo:Design[]=[]
+let prior=structuredClone(b.design)
+function historyButtons(){
+ for(const el of all('[data-act=undoDesign]'))el.toggleAttribute('disabled',!undo.length)
+ for(const el of all('[data-act=redoDesign]'))el.toggleAttribute('disabled',!redo.length)
+}
+function remember(){
+ if(JSON.stringify(prior)===JSON.stringify(b.design))return
+ undo.push(prior);if(undo.length>40)undo.shift()
+ redo.length=0;prior=structuredClone(b.design);dirty=true;historyButtons()
+}
+function travel(source:Design[],destination:Design[]){
+ const entry=source.pop();if(!entry)return
+ destination.push(b.design);b.design=entry;prior=structuredClone(entry)
+ dirty=true;design()
+}
+const menu=$('[data-act=menu]')
+function toggleMenu(open:boolean){
+ menu.setAttribute('aria-expanded',String(open));$('nav').classList.toggle('open',open)
+ if(open)$('nav button').focus({preventScroll:true})
+}
+function toggleSheet(open:boolean){
+ $('main').classList.toggle('tall',open)
+ titleButton('sheet',open?'Collapse controls':'Expand controls','down')
+ $('[data-act=sheet]').setAttribute('aria-expanded',String(open))
+}
 function nav(){
- $('nav').innerHTML=['Design','Details','Fitting'].map((t,i)=>'<button data-step="'+i+'" class="'+(step===i?'active':step>i?'done':'')+'" '+(i===step?'aria-current="step"':'')+'><b>'+(step>i?icon('check'):i+1)+'</b>'+t+'</button>').join('<i></i>')
+ $('nav').innerHTML=['Design','Measurements','Fitting'].map((t,i)=>'<button data-step="'+i+'" class="'+(step===i?'active':'')+'" '+(i===step?'aria-current="step"':'')+'>'+t+'</button>').join('')+
+  (step===0?'<div class="mobileHistory"><button data-act="undoDesign">'+icon('undo')+'Undo</button><button data-act="redoDesign">'+icon('redo')+'Redo</button></div>':'')
 }
 function options(key:keyof Design,names:readonly string[],type:string){
- return '<div class="'+type+'" role="group" aria-label="'+key+'">'+names.map((name,i)=>'<button data-key="'+key+'" data-val="'+i+'" aria-pressed="'+(b.design[key]===i)+'">'+(key==='fabric'?'<span><img alt="" src="'+samples[i]+'"></span>':key==='motif'?'<span><canvas width="160" height="160"></canvas></span>':'')+name+'</button>').join('')+'</div>'
+ return '<div class="'+type+'" role="group" aria-label="'+key+'">'+names.map((name,i)=>{
+  const preview=key==='fabric'?'<span class="sample"></span><i>'+icon('check')+'</i>':
+    key==='motif'?'<canvas width="160" height="160" aria-hidden="true"></canvas>':
+    key==='zari'?'<i class="metal"></i>':key==='border'?'<i class="rail"></i>':''
+  return '<button data-key="'+key+'" data-val="'+i+'" aria-pressed="'+((b.design[key]??0)===i)+'">'+preview+'<span>'+safe(name)+'</span></button>'
+ }).join('')+'</div>'
 }
 function sync(){
  const d=b.design
- all('button[data-key]').forEach(e=>e.setAttribute('aria-pressed',String(String(d[e.dataset.key as keyof Design]??0)===e.dataset.val)))
- all('button[data-key=motif]').forEach(el=>{
-  if(d.art||d.motif>3)el.setAttribute('aria-pressed',String(el.dataset.current==='yes'))
+ all('button[data-key]').forEach(e=>{
+  const active=String(d[e.dataset.key as keyof Design]??0)===e.dataset.val
+  e.setAttribute('aria-pressed',String(active&&!(e.dataset.key==='motif'&&d.art)))
  })
- $('#selected').textContent=colourName(d.colour)
- const custom=!colours.some(([_,c])=>c===d.colour)
- $('.picker').classList.toggle('selected',custom);$('.picker').style.background=custom?d.colour:''
- $('.picker').style.color=custom?'white':''
- $<HTMLInputElement>('#custom').value=d.colour
- const dyes=blouseDyes(d)
- for(const part of blouseParts)$<HTMLInputElement>('[data-dye="'+part+'"]').value=dyes[part]
- $('#edgeSummary').textContent=layouts[d.pallu??0]
- $('#finish').textContent=borders[d.border]+' · '+finishes[d.zari]
+ if(section==='fabric'){
+  $('#selected').textContent=colourName(d.colour)
+  const custom=!colours.some(([_,c])=>c===d.colour)
+  $('.picker').classList.toggle('selected',custom)
+  $('.picker').style.background=custom?d.colour:''
+  $<HTMLInputElement>('#custom').value=d.colour
+ }
+ if(section==='blouse'){
+  const dyes=blouseDyes(d)
+  for(const part of blouseParts)$<HTMLInputElement>('[data-dye="'+part+'"]').value=dyes[part]
+ }
  refresh()
 }
+function fabricsPanel(){
+ return '<div class="row"><h3>Weave</h3></div>'+options('fabric',fabrics,'options fabric')+
+ '<div class="field"><div class="row"><h3>Colour</h3><span id="selected" class="hair" aria-live="polite"></span></div><div class="palette" role="group" aria-label="Colour">'+
+ colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+([3,4,5,6,9].includes(i)?'#241912':'white')+'">'+icon('check')+'</button>').join('')+
+ '<label class="picker" title="Custom colour">'+icon('dropper')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'
+}
+function motifPanel(){
+ return '<div class="row"><h3 id="motif-title">'+safe(motifName(b.design))+'</h3><button data-act="library" class="link">Motif library '+icon('arrow')+'</button></div>'+
+ '<div class="arts"><button data-act="editMotif">'+icon('pen')+'Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div>'+
+ options('motif',motifs,'options motif')
+}
+function borderPanel(){
+ return '<div class="row"><h3>Border width</h3><button class="link" data-act="edge">Edges &amp; tassels '+icon('arrow')+'</button></div>'+options('border',borders,'options widths')+
+ '<div class="field"><h3>Zari finish</h3>'+options('zari',finishes,'options metals')+'</div>'+
+ '<div class="field"><h3>Pallu</h3>'+options('pallu',pallus,'segment quickLayout')+'</div>'
+}
+function blousePanel(){
+ return '<h3>Blouse weave</h3>'+options('blouse',blouses,'segment')+
+ '<div class="field row"><h3>Colours</h3><button type="button" class="link" data-act="match-blouse">Match saree</button></div>'+
+ '<div class="dyes">'+blouseParts.map(part=>'<label><input type="color" data-dye="'+part+'" aria-label="Blouse colours, '+part+'">'+part+icon('dropper')+'</label>').join('')+'</div>'
+}
 function design(){
- panel.innerHTML='<h1>Design your saree</h1>'+
- '<div class="flourish" aria-hidden="true"><svg viewBox="0 0 50 33"><path d="M25 29C13 20 23 6 25 2c2 4 12 18 0 27Zm0 0C13 29 8 20 7 11c8 2 14 9 18 18Zm0 0c12 0 17-9 18-18-8 2-14 9-18 18Zm-1 0C14 33 7 27 2 21c6 0 10 2 13 5m11 3c10 4 17-2 22-8-6 0-10 2-13 5M25 14v15"/></svg></div>'+
- '<div class="field"><div class="label">Fabric</div>'+options('fabric',fabrics,'options fabric')+'</div>'+
- '<div class="field"><div class="row"><div class="label">Colour</div><span id="selected" class="hair"></span></div><div class="palette" role="group" aria-label="Colour">'+
- colours.map(([name,c],i)=>'<button class="chip" data-key="colour" data-val="'+c+'" aria-label="'+name+'" title="'+name+'" style="--colour:'+c+';--mark:'+([3,5,6,9].includes(i)?'#213833':'white')+'"></button>').join('')+
- '<label class="picker" title="Custom colour">'+icon('plus')+'<input id="custom" type="color" aria-label="Custom colour"></label></div></div>'+
- '<div class="field"><div class="row"><div class="label">Motif</div><button data-act="library" class="link">All '+motifs.length+' motifs '+icon('arrow')+'</button></div>'+options('motif',motifs.slice(0,4),'options motif')+
- '<div class="arts"><button data-act="editMotif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4 M4 16 17 3l4 4L8 20l-5 1Z"/></svg>Edit motif</button><button data-act="newMotif">'+icon('plus')+'New motif</button></div></div>'+
- '<button class="edgeOpen" data-act="edge"><span>Pallu &amp; edge</span><span id="edgeSummary"></span>'+icon('arrow')+'</button>'+
- '<details class="finishes"><summary>Finishing<span class="hair" id="finish"></span>'+icon('down')+'</summary><div class="extra"><p>Border width</p>'+options('border',borders,'segment')+'<p>Zari finish</p>'+options('zari',finishes,'segment metals')+'<p>Pallu</p>'+options('pallu',pallus,'segment quickLayout')+'<p>Blouse weave</p>'+options('blouse',blouses,'segment')+
- '<div class="row"><p>Blouse colours</p><button type="button" class="link" data-act="match-blouse">Reset colours</button></div>'+
- '<div class="dyes">'+blouseParts.map(part=>'<label><input type="color" data-dye="'+part+'" aria-label="Blouse colours, '+part+'">'+part+'</label>').join('')+'</div></div></details>'
- const d=b.design
- const extra=d.motif>3||!!d.art
- all('.motif canvas').forEach((c,i)=>{
-  const special=extra&&i===3
-  const entry=special?d:{...d,motif:i,art:undefined}
-  thumbnail(c as HTMLCanvasElement,entry)
-  const button=c.closest('button')!
-  if(special){
-   button.dataset.val=String(entry.motif)
-   button.dataset.current='yes'
-   button.lastChild!.textContent=motifName(entry)
-   button.title=motifName(entry)
-  }
- })
- $('details').ontoggle=()=>{
-  if(!$<HTMLDetailsElement>('details')?.open)return
-  if(matchMedia('(max-width:900px)').matches)window.scrollTo(0,document.body.scrollHeight)
-  else $('#scroll').scrollTop=$('#scroll').scrollHeight
+ historyButtons()
+ for(const el of all('[data-tab]')){
+  const active=el.dataset.tab===section
+  el.setAttribute('aria-selected',String(active));el.tabIndex=active?0:-1
  }
+ panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','tab-'+section)
+ panel.dataset.section=section
+ panel.innerHTML=({fabric:fabricsPanel,motif:motifPanel,border:borderPanel,blouse:blousePanel})[section]()
+ all('.motif canvas').forEach((c,i)=>thumbnail(c as HTMLCanvasElement,{...b.design,motif:i,art:undefined}))
  sync()
+}
+function switchTab(next:Section){
+ if(next===section)return
+ section=next
+ if(section==='blouse')onForm=true
+ design();$('#scroll').scrollTop=0
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+  panel.animate([{opacity:.55,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:170,easing:'ease-out'})
+}
+$('.categories').addEventListener('keydown',e=>{
+ const tabs=all('[data-tab]'),i=tabs.indexOf(e.target as HTMLElement)
+ const key=e.key
+ if(!['ArrowRight','ArrowLeft','Home','End'].includes(key))return
+ e.preventDefault()
+ const tab=tabs[key==='Home'?0:key==='End'?tabs.length-1:(i+(key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]
+ switchTab(tab.dataset.tab as Section);tab.focus()
+})
+function panelMode(advanced=false){
+ editing=advanced
+ $('#designHead').hidden=step!==0||advanced
+ $('.mobileHistory')?.toggleAttribute('hidden',advanced)
+ if(step||advanced){
+  panel.removeAttribute('role');panel.removeAttribute('aria-labelledby');delete panel.dataset.section
+ }
 }
 function inputs(start:number,end:number){
  return '<div class="form">'+fields.slice(start,end).map(([k,name,,,,help])=>'<label>'+name+'<span class="entry"><input type="number" step="any" inputmode="decimal" required aria-label="'+name+'" aria-describedby="help-'+k+'" data-dim="'+k+'" value="'+display(b.dims[k],b.unit)+'" placeholder="—"><b>'+b.unit+'</b></span><em id="help-'+k+'">'+help+'</em></label>').join('')+'</div>'
 }
 function measures(){
- panel.innerHTML='<h1>Garment details</h1><p class="sub">Enter your measurements for the atelier. The display form stays the same size.</p>'+
+ panel.innerHTML='<h1>Measurements</h1><p class="sub">These measurements go on your consultation sheet. The mannequin stays the same size.</p>'+
  '<div class="field row"><span class="label">Blouse</span><div class="unit segment">'+['cm','in'].map(u=>'<button data-unit="'+u+'" aria-pressed="'+(b.unit===u)+'">'+u+'</button>').join('')+'</div></div>'+
  inputs(0,2)+'<div class="field label">Saree dimensions</div>'+inputs(2,4)+
  '<div class="field row"><span class="label">Client details</span><span class="hair">Optional</span></div>'+
@@ -180,23 +250,25 @@ function review(){
  '<button data-act="export" class="link field">'+icon('download')+'Download consultation file</button>'
 }
 function render(){
- nav()
+ panelMode();nav()
  if(step===0)design()
  if(step===1)measures()
  if(step===2)review()
  $('footer').innerHTML=step===2?'<button class="ghost" data-act="print">'+icon('print')+'Print / PDF</button><button class="primary" data-act="save">'+icon('bookmark')+'Save design</button>':
- (step===1?'<button class="ghost" data-step="0" aria-label="Back to design">'+icon('back')+'</button>':'')+
- '<button class="primary" data-step="'+(step+1)+'">'+(step?'View 360° fitting':'Continue to details')+icon('arrow')+'</button>'
+ (step===1?'<button class="ghost" data-step="0" aria-label="Back to design">'+icon('back')+'</button>':'<button class="ghost" data-act="draft">'+icon('bookmark')+'Save</button>')+
+ '<button class="primary" data-step="'+(step+1)+'">'+(step?'View fitting':'Measurements')+icon('arrow')+'</button>'
  refresh()
 }
 function go(i:number){
+ toggleMenu(false)
  $('#toast').hidden=true
  if(i===2&&Object.keys(errors(b)).length){
   if(step!==1){step=1;render()}invalid=true;validate(true);return
  }
- if(i===0&&step>0)onForm=!Object.keys(errors(b)).length
+ if(editing)remember()
+ if(i===0&&step>0)onForm=true
  step=i;invalid=false;render();$('#scroll').scrollTop=0
- window.scrollTo(0,0);$('h1').tabIndex=-1;$('h1').focus({preventScroll:true})
+ window.scrollTo(0,0);const heading=$<HTMLElement>('#'+(step===0?'designHead':'panel')+' h1');heading.tabIndex=-1;heading.focus({preventScroll:true})
 }
 panel.addEventListener('input',e=>{
  const el=e.target as HTMLInputElement
@@ -213,6 +285,9 @@ panel.addEventListener('input',e=>{
   refresh();if(invalid)validate(false)
  }
  if(el.dataset.person)b[el.dataset.person as 'name'|'notes'|'occasion'|'contact']=el.value
+})
+panel.addEventListener('change',e=>{
+ if((e.target as Element).matches('#custom,[data-dye]'))remember()
 })
 type Saved={id:string,date:number,label:string,data:Brief}
 function read():Saved[]{
@@ -251,8 +326,13 @@ let pending:()=>void=()=>{}
 function ask(title:string,msg:string,label:string,accept:()=>void){
  pending=accept;dialog(title,'<p>'+safe(msg)+'</p>'+buttons('accept',label))
 }
-function replace(next:Brief,k=''){
- const open=()=>{modal.close();b={...next,dims:garmentValues(next.dims)};id=k;dirty=false;onForm=true;go(!Object.keys(errors(b)).length?2:0)}
+function replace(next:Brief,k='',newDesign=false){
+ const open=()=>{
+  modal.close();b={...next,dims:garmentValues(next.dims)}
+  id=k;dirty=false;onForm=true;section='fabric';editing=false
+  prior=structuredClone(b.design);undo.length=redo.length=0
+  toggleSheet(false);go(newDesign?0:!Object.keys(errors(b)).length?2:0);view?.action('reset')
+ }
  if(dirty)ask('Replace current design?','Any unsaved changes to this consultation will be lost.','Continue',open)
  else open()
 }
@@ -301,6 +381,7 @@ function toggleSetting(open:boolean){
 setting.addEventListener('click',()=>toggleSetting(appearance.hidden))
 document.addEventListener('pointerdown',e=>{
  if(!(e.target as Element).closest('.setting'))toggleSetting(false)
+ if(!(e.target as Element).closest('nav,[data-act=menu]'))toggleMenu(false)
 })
 document.addEventListener('focusin',e=>{
  if(!(e.target as Element).closest('.setting'))toggleSetting(false)
@@ -310,7 +391,7 @@ appearance.addEventListener('click',e=>{
  if(!choice)return
  const value=choice.dataset.act
  choice.parentElement!.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choice)))
- if(value==='ivory'||value==='velvet')studio.dataset.backdrop=value
+ if(value==='room'||value==='ivory'||value==='velvet')studio.dataset.backdrop=value
  else{
   studio.dataset.finish=value
   view?.finishForm(value==='bronze')
@@ -321,24 +402,32 @@ document.addEventListener('click',ev=>{
  if(!el||appearance.contains(el))return
  const {act,step:next,key,val,unit,load,del}=el.dataset
  if(next!==undefined){go(+next);return}
+ if(el.dataset.tab){switchTab(el.dataset.tab as Section);return}
  if(key&&val!==undefined){
   if(key==='motif'){
-   if(el.dataset.current)return
-   delete b.design.art;b.design.motif=+val;dirty=true;design()
-   $(`[data-key=motif][data-val="${val}"]`).focus({preventScroll:true});return
+   delete b.design.art;b.design.motif=+val;remember()
+   $('#motif-title').textContent=motifName(b.design);sync();return
   }
+  if(key==='blouse')onForm=true
   if(key==='colour')b.design.colour=val;else b.design[key as Exclude<keyof Design,'colour'|'art'|'edge'|'dyes'>]=Number(val)
-  dirty=true;sync();return
+  remember();sync();return
  }
  if(unit){b.unit=unit as 'cm'|'in';measures();$('[data-unit="'+unit+'"]').focus({preventScroll:true});return}
  if(load!==undefined){const item=read()[+load];if(item)replace(item.data,item.id)}
  if(del!==undefined){const item=read()[+del];if(item)ask('Delete design?',item.label+' will be removed from this device.','Delete',()=>{if(write(read().filter(q=>q.id!==item.id)))saved()})}
  switch(act){
-  case 'match-blouse':delete b.design.dyes;dirty=true;sync();break
+  case 'menu':toggleMenu(menu.getAttribute('aria-expanded')!=='true');break
+  case 'sheet':toggleSheet(!$('main').classList.contains('tall'));break
+  case 'undoDesign':travel(undo,redo);toggleMenu(false);break
+  case 'redoDesign':travel(redo,undo);toggleMenu(false);break
+  case 'draft':save();break
+  case 'match-blouse':delete b.design.dyes;onForm=true;remember();sync();break
   case 'edge':{
+    panelMode(true)
     const prior=structuredClone(b.design),wasDirty=dirty
     editEdge(panel,$('footer'),b.design,()=>{dirty=true;refresh()},keep=>{
      if(!keep){b.design=prior;dirty=wasDirty}
+     else remember()
      render()
      $('[data-act=edge]').focus()
     })
@@ -346,11 +435,13 @@ document.addEventListener('click',ev=>{
     break
   }
   case 'library':case 'editMotif':case 'newMotif':{
+    panelMode(true)
     const prior=structuredClone(b.design),wasDirty=dirty
     editMotif(panel,$('footer'),b.design,act==='library'?'browse':act==='editMotif'?'edit':'blank',
      d=>{b.design=d;dirty=true;refresh()},
      apply=>{
       if(!apply){b.design=prior;dirty=wasDirty}
+      editing=false;if(apply)remember()
       go(0)
      },toast)
     break
@@ -362,7 +453,7 @@ document.addEventListener('click',ev=>{
   case 'confirm-save':commit();break
   case 'duplicate':commit(true);break
   case 'accept':modal.close();pending();break
-  case 'new':replace(empty());break
+  case 'new':replace(empty(),'',true);break
   case 'close':modal.close();break
   case 'print':printSheet();break
   case 'cloth':case 'form':toggleSetting(false);onForm=act==='form';refresh();break
@@ -380,6 +471,11 @@ document.addEventListener('click',ev=>{
  }
 })
 window.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!step&&!editing&&!modal.open&&!(e.target as Element).matches('input,textarea,select')){
+  const key=e.key.toLowerCase()
+  if(key==='z'||key==='y'){e.preventDefault();if(e.shiftKey||key==='y')travel(redo,undo);else travel(undo,redo);return}
+ }
+ if(e.key==='Escape'&&$('nav').classList.contains('open')){toggleMenu(false);menu.focus();return}
  if(e.key==='Escape'&&!appearance.hidden){toggleSetting(false);setting.focus({preventScroll:true});return}
  if(e.key==='Escape'&&studio.classList.contains('expanded'))expand()
  if(e.key==='Enter'&&modal.open&&$('#save-name'))commit()
@@ -392,7 +488,7 @@ async function startPreview(){
   view=await viewer($('#view'),failure,controls,b)
   if(studio.dataset.finish==='bronze')view.finishForm(true)
   failed=false
-  for(const el of all('#scene,.controls,.shadow,#viewtop'))el.hidden=false
+  for(const el of all('#scene,.controls,.shadow,#viewtop,.inspection'))el.hidden=false
   $('.loading').hidden=true
   if(airOn===matchMedia('(prefers-reduced-motion:reduce)').matches)view.action('pause')
   refresh()
