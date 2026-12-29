@@ -1,5 +1,7 @@
 import {panelMM} from './edge'
 import {swingShader} from './suspension'
+// Seam normals in the fitted model's Y-up coordinate system.
+const wristAxis='p.x<-.16?vec3(.089,1.,-.369):vec3(.76,.241,-.61)'
 // Contact is a second glTF channel. X holds local ambient visibility.
 // Y packs the side of the sheet and the artist-defined release weight.
 export const grainVertex=swingShader+`
@@ -36,7 +38,7 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  #ifdef HB_PLASTER
   castPoint=p;
   capSide=1.-smoothstep(.62,.87,n.y);
-  jointAxis=normalMatrix*(p.x<-.16?vec3(.036,1.,-.455):vec3(.87,.209,-.495));
+  jointAxis=normalMatrix*(${wristAxis});
  #endif
  #ifdef HB_SAREE
   fittedMetres=loomUV*vec2(5.5,2.2);
@@ -92,8 +94,8 @@ export const silkPixel=`
  // model space so light and shadow stay registered during inspection.
  vec3 joint(vec3 p){
   bool hanging=p.x<-.16;
-  vec3 centre=hanging?vec3(-.242,1.098,.099):vec3(.103,1.239,.238);
-  vec3 axis=normalize(hanging?vec3(.036,1.,-.455):vec3(.87,.209,-.495));
+  vec3 centre=hanging?vec3(-.242,1.098,.101):vec3(.096,1.239,.237);
+  vec3 axis=normalize(${wristAxis});
   vec3 v=p-centre;
   float gap=dot(v,axis);
   float aa=clamp(.48*fwidth(gap),.00003,.003);

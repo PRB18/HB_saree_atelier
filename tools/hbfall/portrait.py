@@ -79,6 +79,95 @@ def fingers(mesh,coords,cut,mask,targets,stretch):
         coords[g]=fitted
     return coords
 
+def align_arms(points,edges):
+    """Straighten the forearm shafts in their own frames, leaving the
+    elbows seated in the cuffs. All dimensions are in millimetres."""
+    out=points.copy()
+    x,y,z=points.T
+    # The relaxed arm. Ease the distal shaft into the hand, rotating
+    # the fingers together so the curl and joint spacing are preserved.
+    down=(x<-176)&(z<1280)
+    blend=step(1260,1060,z)
+    pivot=np.array([-242.,-119.,1064.])
+    _,dy,dz=(points-pivot).T
+    angle=-.455*step(1155,990,z)
+    hand=step(1115,993,z)
+    out[:,0]+=down*(-2*blend-7*hand)
+    out[:,1]+=down*((cos(angle)-1)*dy-sin(angle)*dz+9*blend)
+    out[:,2]+=down*(sin(angle)*dy+(cos(angle)-1)*dz)
+    # Centre the wrist between the display seam and the metacarpals.
+    # The broadening is across the hand, not a change in bone angle.
+    h=out[:,2]
+    zone=down*step(1260,1185,h)*step(1000,1080,h)
+    stations=[1000,1020,1040,1060,1080,1100,1120,1140,1160,1180,1200,1220,1240,1260]
+    old_x=np.interp(h,stations,[-245,-246,-244,-245,-245,-244,-243,-242,-240,-236,-233,-230,-227,-226])
+    old_y=np.interp(h,stations,[-133,-127,-124,-117,-103,-94,-88,-83,-76,-69,-62,-55,-47,-40])
+    width0=np.interp(h,stations,[29,27,27,25,24,25,26,27,29,31,32,34,35,35])
+    depth0=np.interp(h,stations,[40,41,37,32,28,27,26,27,28,29,31,33,34,35])
+    u=(out[:,0]-old_x)/width0
+    v=(out[:,1]-old_y)/depth0
+    roundness=.22+.78/np.maximum(.25,np.hypot(u,v))
+    taper=step(1084,1265,h)
+    xline=-241.6+.089*(h-1100)
+    yline=-100+.369*(h-1100)
+    out[:,0]+=zone*(xline+(23.2+12.5*taper)*u*roundness-out[:,0])
+    out[:,1]+=zone*(yline+(25.4+8.6*taper+9*step(1090,1020,h))*v*roundness-out[:,1])
+
+    # The forearm across the waist. Measure along the elbow-to-wrist
+    # axis, with two perpendicular directions in each cross-section.
+    elbow=np.array([235.,-104.,1284.])
+    along=np.array([-161.,-142.,-54.])
+    along/=np.linalg.norm(along)
+    side=np.cross(along,[0.,0.,1.])
+    side/=np.linalg.norm(side)
+    lower=np.cross(along,side)
+    s,a,b=((points-elbow)@np.array([along,side,lower]).T).T
+    arm=((x>168)&(y<-48)&(z<1375))|((y<-153)&(x>-110)&(z<1370))
+    # Offset of the old mould, measured on transverse slices.
+    at=[0,20,30,50,70,90,110,120,140,160,180,200,210,220]
+    a0=np.interp(s,at,[0,-4,-7.5,-14.3,-20.9,-26.3,-30.2,-30.8,-27.6,-21.8,-16,-11.4,-8.6,-4.5])
+    b0=np.interp(s,at,[-3,-3,-1.6,-1.3,-4.4,-8,-8.5,-8.9,-9.8,-10,-9.6,-8.3,-6.3,0])
+    # Soft elliptical sections taper from the flexor mass at the elbow
+    # to the flat wrist. The centre travels along a single straight line.
+    taper=step(62,210,s)
+    width=30.5-12.5*taper
+    height=34.-8.8*taper
+    side0=30-14.6*step(100,214,s)
+    low0=34-7.4*step(82,210,s)
+    u=(a-a0)/side0
+    v=(b-b0)/low0
+    radius=np.maximum(.15,np.hypot(u,v))
+    gain=.93/radius+.07
+    da=-13.5+.044*s+width*u*gain-a
+    db=-1.75-.016*s+height*v*gain-b
+    # The hand turns gradually beyond the wrist to rest over the silk.
+    # Fade to the existing palm outside the last forearm section.
+    turn=(.325-.16*step(49,-47,x))*step(155,238,s)
+    px=x-84.
+    py=y+246.
+    pz=z-1231.
+    # Extend from the wrist toward the knuckles, then let the fingers
+    # turn inwards. Rotate transverse sections together with the palm.
+    lift=.108*step(171,262,s)
+    palm_x=cos(lift)*px+sin(lift)*pz
+    palm=np.column_stack((cos(turn)*palm_x-sin(turn)*py-px,
+                          sin(turn)*palm_x+(cos(turn)-1)*py+5.5*step(143,220,s),
+                          (cos(lift)-1)*pz-sin(lift)*px+3.7*step(165,230,s)))
+    shaft=step(-2,48,s)*step(240,176,s)*step(2.,1.35,radius)
+    change=shaft[:,None]*(da[:,None]*side+db[:,None]*lower)+(1-shaft[:,None])*palm
+    out+=arm[:,None]*change
+    out[:,2]-=arm*4.5*step(1232,1260,z)*bell(x-49,36)
+    # Ease the web on the inside of the elbow and both joint transitions.
+    # Keep the finger pads outside this operation.
+    weights=np.maximum(arm*(bell(s-25,31)*.65+bell(s-218,36)*.62),
+                       down*step(1250,1160,z)*step(984,1030,z)*.55)
+    i,j=np.vstack([edges,edges[:,::-1]]).T
+    degrees=np.maximum(1,np.bincount(i))
+    for _ in range(6):
+        delta=np.stack([np.bincount(i,c[j])/degrees for c in out.T],axis=1)-out
+        out+=.43*weights[:,None]*delta
+    return out
+
 def sculpt(mesh,p):
     # Relax a sliver on the inside of the wrist before bending it. Its
     # shortest edge is well below a millimetre.
@@ -166,7 +255,7 @@ def sculpt(mesh,p):
     for _ in range(6):
         delta=np.stack([np.bincount(i,c[j])/np.maximum(1,np.bincount(i)) for c in out.T],axis=1)-out
         out+=.38*smooth[:,None]*delta
-    return out
+    return align_arms(out,edges)
 
 def drape(p):
     out=p.copy()

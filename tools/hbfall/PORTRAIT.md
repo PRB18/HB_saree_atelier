@@ -26,4 +26,6 @@ Copy-Item -LiteralPath "$env:FIG/Nivi.blend" -Destination studies/hbfall/Nivi.bl
 
 The first pass fits the surfaces. The second pass embeds the new occlusion bake. The geometry checks reject self-intersections and contact outside the waist tuck. The reimport check samples the tuck from 360 viewpoints and renders a neutral proof. Keep the hand joint planes and neck lip in `src/silk.ts` and `src/handloom.ts` aligned with the model when changing the pose.
 
-The comparison images are Chrome captures from both versions with the controls hidden. Each version uses its own full-length camera framing.
+The arm check samples cross-sections of the reimported mannequin every 10 mm and fits a line through their centres. It covers the forearm between the bent elbow and wrist, and the transition from the hanging wrist into the palm. The thresholds allow the wrist to widen naturally. The finger curl is outside the measured sections.
+
+The comparison images are Chrome captures with the controls hidden. The arm comparison uses matching close-ups from the previous fitting and the corrected version.
