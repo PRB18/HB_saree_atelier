@@ -4,6 +4,11 @@ import {swingShader} from './suspension'
 // Y packs the side of the sheet and the artist-defined release weight.
 export const grainVertex=swingShader+`
 attribute vec2 contact;
+#ifdef HB_PLASTER
+ varying vec3 castPoint;
+ varying vec3 jointAxis;
+ varying float capSide;
+#endif
 #ifdef HB_SAREE
  attribute vec2 loomUV;
  varying vec2 fittedMetres;
@@ -15,6 +20,9 @@ varying float hbAO,hbReverse;
  varying vec3 studioPoint;
 #endif
 uniform float silkTime,mobility;
+#if defined(HB_BLOUSE) || defined(HB_SAREE)
+ varying vec3 dressPoint;
+#endif
 uniform vec2 dragLag;
 void settle(vec3 p,inout vec3 n,out vec3 offset){
  offset=vec3(0.);
@@ -22,6 +30,14 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  hbReverse=step(.5,contact.y);
  float freePart=clamp((contact.y-.64*hbReverse)/.36,0.,1.);
  hbMetres=uv;
+ #if defined(HB_BLOUSE) || defined(HB_SAREE)
+  dressPoint=p;
+ #endif
+ #ifdef HB_PLASTER
+  castPoint=p;
+  capSide=1.-smoothstep(.62,.87,n.y);
+  jointAxis=normalMatrix*(p.x<-.16?vec3(.036,1.,-.455):vec3(.87,.209,-.495));
+ #endif
  #ifdef HB_SAREE
   fittedMetres=loomUV*vec2(5.5,2.2);
   formHeight=p.y;
@@ -68,6 +84,25 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
 }
 `
 export const silkPixel=`
+#ifdef HB_PLASTER
+ varying vec3 castPoint;
+ varying vec3 jointAxis;
+ varying float capSide;
+ // Recess and rounded joint lips on the removable hands. Evaluate in
+ // model space so light and shadow stay registered during inspection.
+ vec3 joint(vec3 p){
+  bool hanging=p.x<-.16;
+  vec3 centre=hanging?vec3(-.242,1.098,.099):vec3(.103,1.239,.238);
+  vec3 axis=normalize(hanging?vec3(.036,1.,-.455):vec3(.87,.209,-.495));
+  vec3 v=p-centre;
+  float gap=dot(v,axis);
+  float aa=clamp(.48*fwidth(gap),.00003,.003);
+  float enabled=1.-smoothstep(.042,.072,length(v));
+  float seam=1.-smoothstep(.00073-aa,.00073+aa,abs(gap));
+  float bead=1.-smoothstep(.0012-aa,.00225+aa,abs(gap));
+  return vec3(seam,bead,sign(gap)*(bead-seam))*enabled;
+ }
+#endif
 #ifdef HB_SAREE
  varying vec2 fittedMetres;
  varying float formHeight;
@@ -85,6 +120,31 @@ export const silkPixel=`
 #endif
 varying float hbAO,hbReverse;
 varying vec2 hbMetres;
+#if defined(HB_BLOUSE) || defined(HB_SAREE)
+ varying vec3 dressPoint;
+ uniform sampler2D silkGrain;
+ // Soft horizontal pull lines on the fitted blouse and local diagonal
+ // creases from the hip. Work in the rest pose to avoid sliding on turns.
+ vec2 tension(vec3 p){
+  float x=p.x,y=p.y,z=p.z;
+  #ifdef HB_BLOUSE
+   float underarm=smoothstep(.065,.16,abs(x));
+   float pull=y+.58*abs(x)+.31*z+.007*sin(67.*x+26.*y);
+   float band=sin(143.*pull+2.*sin(58.*y+35.*z))+.41*sin(294.*pull);
+   float gathers=sin(105.*x+51.*z+5.*y+.85*sin(62.*z));
+   float hem=exp(-abs(y-1.345)*24.);
+   return vec2(.066*gathers*(.35+hem),(.022+.07*underarm)*band)*(.68+sin(53.*y+17.*x)*.32);
+  #else
+   float hip=smoothstep(.29,.81,y)*(1.-smoothstep(1.13,1.31,y));
+   float side=smoothstep(-.04,.17,abs(x))*(1.-smoothstep(.14,.21,z));
+   float pull=y+.57*x+.46*z+.012*sin(19.*y+26.*x)+.006*sin(63.*z-21.*x);
+   float phase=106.*pull+2.*sin(39.*y+.53*sin(42.*x));
+   float halfWave=sin(phase)-.52*sin(phase*2.+.21);
+   float grip=hip*side*(.5+.5*sin(19.*x-34.*y+18.*z));
+   return vec2(.155,.046)*halfWave*grip;
+  #endif
+ }
+#endif
 uniform sampler2D jacquard,selvedge,yarnMap,endpiece;
 uniform float rowHeight,silkEnds,fabricId;
 uniform vec3 knotDye;
@@ -111,6 +171,15 @@ void surface(inout vec4 dye){
  float line=0.;
  #if defined(HB_SAREE) || defined(HB_FLIGHT)
   float edge=min(p.y,1.15-p.y);
+  float pleating=0.;
+  #ifdef HB_SAREE
+   // The gathered shoulder compresses a much wider strip into the
+   // same space. Use a smooth change of chart across the bias fold.
+   pleating=1.-smoothstep(1.65,2.55,p.x);
+   float hem=smoothstep(2.43,2.95,p.x);
+   float lower=smoothstep(.51,.63,p.y);
+   edge*=mix(1.,.54,pleating*(.68+.32*lower))+.34*hem;
+  #endif
   float fw=clamp(.58*fwidth(edge),.00016,.012);
   float rim=1.-smoothstep(loom.x-fw,loom.x+fw,edge);
   float exposed=1.;
@@ -135,7 +204,13 @@ void surface(inout vec4 dye){
    vec4 body=texture2D(jacquard,(q-vec2(endWidth,loom.x))*repeatCount/usable);
   #endif
   float repeats=floor(5.5/(1.5*loom.x)+.5);
-  vec4 border=texture2D(selvedge,vec2(q.x*repeats/5.5,min(q.y,1.15-q.y)/loom.x));
+  float period=q.x*repeats/5.5;
+  #ifdef HB_SAREE
+   // The last metre hangs almost vertically. Equalise the spacing
+   // of the gold rosettes across the draped and hanging sections.
+   period+=(.69*min(q.x,1.80)+.29*max(q.x-1.80,0.))*repeats/5.5;
+  #endif
+  vec4 border=texture2D(selvedge,vec2(period,edge/loom.x));
   border.g=mix(border.g,1.-border.g,step(.575,p.y));
   float width=max(.001,fw/loom.x);
   float rail=stripBand(pick,.014,.045,width)+stripBand(pick,.744,.766,width);
@@ -146,6 +221,9 @@ void surface(inout vec4 dye){
   float fx=clamp(.58*fwidth(p.x),.00016,.012);
   float pallu=1.-smoothstep(endWidth-fx,endWidth+fx,p.x);
   vec2 uvEnd=(q-vec2(0.,loom.x))/vec2(endWidth,rowHeight);
+  #ifdef HB_SAREE
+   uvEnd.y=(q.y-loom.x/.54)*((1.15-2.*loom.x)/(1.15-2.*loom.x/.54))/rowHeight;
+  #endif
   vec2 dx=vec2(.00086/endWidth,0.),dy=vec2(0.,.00086/rowHeight);
   // Derivatives stay outside divergent flow. Skip all six endpiece taps
   // on the body, which covers most of the cloth in a full-length shot.
@@ -329,6 +407,23 @@ void surface(inout vec4 dye){
   zari=knotDye;
   wire*=1.-.86*silkEnds;
   alloy=wire*finish.x;
+ #endif
+ #if defined(HB_BLOUSE) || defined(HB_SAREE)
+  // Unbleached slubs, small filament bundles and the broader grain of
+  // the dyed silk stay resolved at different levels of magnification.
+  vec2 uvSilk=p;
+  #ifdef HB_SAREE
+   uvSilk=fittedMetres;
+  #endif
+  vec4 silk=texture2D(silkGrain,uvSilk*3.12)-.5;
+  vec4 flecks=texture2D(silkGrain,uvSilk*1.06)-.5;
+  vec2 drape=tension(dressPoint);
+  float bundle=silk.b*.25+flecks.b*.21+silk.r*.28;
+  relief+=drape+silk.rg*.098+flecks.rg*.061;
+  roughMap+=silk.a*.17+bundle*.21;
+  slub+=bundle+flecks.g*(.17+.38*wire);
+  fibre*=1.+silk.a*.12;
+  zari*=.88+.38*silk.g+.16*flecks.a;
  #endif
  dye.rgb=mix(fibre,zari,wire)*(1.+slub);
 }

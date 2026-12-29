@@ -339,8 +339,8 @@ body:has(.expanded){overflow:hidden}
 @media(max-width:360px){#viewtop .lens svg:first-child:not(.preset svg){display:none}}
 #studio.fitted{
  --ground:url(@velvet@);--glass:rgba(17,20,13,.72);--type:#fff7e5;--gold-edge:#dabb8266;--tint:#eedbbb;--active:#242b21;
- --wash-light:radial-gradient(ellipse at 49% 35%,#9c833331,transparent 68%),linear-gradient(#3d31193b,#34251626 70%,#120d0736);
- background:#20160f;container-type:size
+ --wash-light:radial-gradient(ellipse at 52% 30%,#88712924,transparent 64%),linear-gradient(#342b143b,#23190731 70%,#241e1866);
+ background:#302922;container-type:size
 }
 #studio.fitted[data-backdrop=ivory]{
  --ground:url(@ivory@);--glass:#fffbf0e8;--type:#352e23;--gold-edge:#8764316b;--tint:#433728;--active:#fff9f0;

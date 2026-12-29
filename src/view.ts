@@ -16,7 +16,7 @@ async function fromBlender(id:string){
  return (await loadModel(ab,{files:__DRACO__})).scene
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const fittingPitch=.065,orbitWidth=.71
+const fittingPitch=.112,orbitWidth=.815
 export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spin:boolean)=>void,initial:Brief){
  const canvas=el.querySelector('canvas')!
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
@@ -175,11 +175,11 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
   const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return
   width=w;height=h;ratio=w/h
   if(fit){
-   // The light pool is centred at 86% of the backdrop. Account for
+   // Place the hem a little below the centre of the light pool. Account for
    // toolbar insets and width-limited portrait views independently.
    const height=Math.min(h/1.119,w/orbitWidth)
    const hem=el.offsetTop+(h+height)/2
-   studioBox.style.setProperty('--plate',100*hem/(.86*studioBox.clientHeight)+'%')
+   studioBox.style.setProperty('--plate',100*hem/(.914*studioBox.clientHeight)+'%')
    shadow.style.width=height*.61+'px'
   }else shadow.style.width=''
   renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.35),w<700?2:1.75,Math.sqrt(1650000/(w*h))))
@@ -254,7 +254,7 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
     textile.motion.rest();textile.hanging.rest();focusDetail(false)
     // Show the hanging pallu from the first frame. Home and print keep
     // the exact front elevation used for a consultation.
-    if(firstView&&fit)theta=-.18
+    if(firstView&&fit&&!reduced.matches)theta=-.14
    }
    firstView=false
    gallery.hidden=!fit
@@ -506,9 +506,9 @@ export async function viewer(el:HTMLElement,failed:()=>void,notify:(z:number,spi
    try{
     theta=0;tilt=0;zoom=1
     renderer.setPixelRatio(1);renderer.setSize(720,1120,false)
-    camera.top=radius*.54;camera.bottom=-camera.top
+    camera.top=radius*.56;camera.bottom=-camera.top
     camera.right=camera.top*720/1120;camera.left=-camera.right
-    camera.position.x=0;camera.position.y=0;camera.updateProjectionMatrix()
+    camera.position.x=.12;camera.position.y=0;camera.updateProjectionMatrix()
     const pose=visible
     visible={x:0,y:0,z:1,angle:0,pitch:0}
     try{draw()}finally{visible=pose}

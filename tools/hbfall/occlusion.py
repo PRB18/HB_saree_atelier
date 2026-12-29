@@ -6,12 +6,14 @@ sc=bpy.context.scene
 sc.render.engine='CYCLES'
 sc.cycles.samples=5
 sc.cycles.use_denoising=False
-pref=bpy.context.preferences.addons['cycles'].preferences
-pref.compute_device_type='OPTIX'
-pref.get_devices()
-for dev in pref.devices:
-    dev.use=dev.type=='OPTIX'
-    if dev.use:sc.cycles.device='GPU'
+sc.cycles.device='CPU'
+if os.getenv('HB_BAKE_DEVICE','OPTIX')=='OPTIX':
+    pref=bpy.context.preferences.addons['cycles'].preferences
+    pref.compute_device_type='OPTIX'
+    pref.get_devices()
+    for dev in pref.devices:
+        dev.use=dev.type=='OPTIX'
+        if dev.use:sc.cycles.device='GPU'
 bpy.ops.object.select_all(action='DESELECT')
 for ob in sc.objects:
     if ob.type!='MESH' or ob.name=='Floor': continue

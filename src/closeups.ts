@@ -3,9 +3,9 @@ import * as T from 'three'
 // Camera centres on the posed Nivi in metres. The small proof crops
 // use the same materials and centre as the larger, pannable views.
 export const closeups={
- border:{x:-.101,y:-.012,yaw:0,height:.144,zoom:9.2},
- detail:{x:-.172,y:.093,yaw:0,height:.126,zoom:10.7},
- pallu:{x:-.196,y:-.532,yaw:Math.PI,height:.232,zoom:3.15}
+ border:{x:-.049,y:-.022,yaw:0,height:.144,zoom:9.2},
+ detail:{x:-.120,y:.084,yaw:0,height:.126,zoom:10.7},
+ pallu:{x:-.248,y:-.542,yaw:Math.PI,height:.232,zoom:3.15}
 }
 export type Closeup=keyof typeof closeups
 

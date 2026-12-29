@@ -6,6 +6,6 @@ export function placeForm(form:Object3D){
  const bounds=new Box3().setFromObject(form)
  const height=bounds.getSize(new Vector3()).y
  if(!Number.isFinite(height)||height<=0)throw new Error('Missing fitting geometry')
- form.position.set(-.092,-(bounds.min.y+bounds.max.y)/2,0)
+ form.position.set(-.040,-(bounds.min.y+bounds.max.y)/2,0)
  return height
 }

@@ -1,7 +1,7 @@
 import {suspension} from './suspension'
 import * as T from 'three'
 import {blouseDyes,type Design} from './domain'
-import {patterns,yarn} from './weave'
+import {patterns,yarn,silkGrain} from './weave'
 import {grainVertex,silkPixel} from './silk'
 import {inertia} from './wind'
 import {kuchu} from './kuchu'
@@ -32,13 +32,14 @@ function compactMask(t:T.DataTexture){
  return t
 }
 export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
- const grain=yarn()
+ const grain=yarn(),silk=silkGrain()
+ silk.anisotropy=Math.min(maxFilter,4)
  grain.anisotropy=maxFilter
  const motion=inertia(),hanging=suspension((flight.getObjectByName('Flight') as T.Mesh).geometry)
  const uniforms={
   ...motion.uniforms,...hanging.uniforms,
   jacquard:{value:null as T.Texture|null},selvedge:{value:null as T.Texture|null},
-  yarnMap:{value:grain},
+  yarnMap:{value:grain},silkGrain:{value:silk},
   endpiece:{value:null as T.Texture|null},rowHeight:{value:0},
   knotDye:{value:new T.Color()},silkEnds:{value:0},
   borderDye:{value:new T.Color()},embroideredDye:{value:new T.Color()},
@@ -69,7 +70,11 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     .replace('#include <map_fragment>',plaster?'':'surface(diffuseColor);')
     .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
      ${plaster?'':'metalnessFactor=alloy;roughnessFactor=clothRoughness(roughness);'}`)
-    .replace('#include <normal_fragment_maps>',plaster?'':`
+    .replace('#include <normal_fragment_maps>',plaster?`
+      vec3 cut=joint(castPoint);
+      normal=normalize(normal-.31*cut.z*normalize(jointAxis));
+      roughnessFactor+=.13*cut.x-.041*cut.y;
+    `:`
       // Use physical warp / weft units even though glTF stores UVs in [0,1].
       mat3 basis=getTangentFrame(-vViewPosition,normal,hbMetres);
       vec3 warp=basis[0];
@@ -121,16 +126,38 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
         // Keep the metal legible on ivory. Darken the off-axis return,
         // preserving the bright specular flash as a fold turns to the key.
         float gilded=wire*finish.x;
-        outgoingLight*=mix(1.,.69+.30*broad+.38*fleck,gilded);
-        outgoingLight+=metalDye*gilded*(.052+spark*fleck*.65);
+        outgoingLight*=mix(1.,.52+.24*broad+.33*fleck,gilded);
+        outgoingLight+=metalDye*gilded*(.038+spark*fleck*.65);
        #endif
       #endif
       #ifdef HB_PLASTER
-       // Long, soft reflections give the black finish a satin edge.
-       vec3 reflected=reflect(vec3(0.,0.,-1.),normal);
-       float strip=pow(max(0.,dot(normalize(reflected*vec3(1.,.44,1.)),normalize(vec3(-.82,.18,.56)))),12.);
-       float contour=pow(max(0.,1.-abs(normal.z)),3.5);
-       outgoingLight+=((vec3(.045,.047,.053)*strip+vec3(.06,.042,.024)*contour)*(1.-metalness));
+       // Large portrait strip to the left, with a honey-coloured return
+       // to the right. Broad shoulders and a narrow centre to the lobe.
+       vec3 ray=reflect(vec3(0.,0.,-1.),normal);
+       vec3 r=normalize(ray*vec3(1.,.39,1.));
+       float strip=max(0.,dot(r,normalize(vec3(-.85,.16,.53))));
+       float rim=max(0.,dot(r,normalize(vec3(.83,.13,-.54))));
+       float upper=max(0.,dot(normal,normalize(vec3(-.08,.86,.53))));
+       float edge=pow(1.-abs(normal.z),3.);
+       vec3 card=vec3(.088,.092,.096)*(.71*pow(strip,8.)+.38*pow(strip,32.))
+                +vec3(.084,.056,.033)*pow(rim,12.)
+                +vec3(.023,.022,.022)*pow(upper,12.)
+                +vec3(.023,.018,.014)*edge;
+       // The front bounce from the photographer's scrim is broad and
+       // faint, most visible on the shoulder blades and knuckles.
+       float bounce=pow(max(0.,dot(ray,normalize(vec3(.43,.31,.93)))),8.);
+       card+=vec3(.043,.041,.040)*bounce;
+       // A narrow roll on the inclined cut catches the top of the key.
+       float lip=1.75141-castPoint.y-.187*castPoint.z;
+       float width=max(.0001,.47*fwidth(lip));
+       float edgeLight=(1.-smoothstep(.00095-width,.00095+width,abs(lip)))*capSide;
+       card+=vec3(.066,.063,.055)*edgeLight*(.34+1.68*strip*strip+.88*rim);
+       float falloff=.92+.08*smoothstep(.86,1.59,castPoint.y);
+       float powder=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
+       outgoingLight=(outgoingLight*.83+card*(1.-metalness))*(1.-.75*cut.x+.052*cut.y)*falloff*(1.+.095*powder);
+       #ifdef USE_AOMAP
+        outgoingLight*=mix(.21,1.,ambientOcclusion);
+       #endif
       #endif
       #if defined(HB_SAREE) || defined(HB_BLOUSE)
        // The long reflection follows the chart as a silk fold turns.
@@ -143,14 +170,14 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        float returnGain=(.22+.65*fold+.16*rim);
        float weight=1.-smoothstep(.12,.85,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
        vec3 satin=sqrt(max(diffuseColor.rgb,vec3(.0015)));
-       float lustre=.09+.125*weight;
+       float lustre=.055+.084*weight;
        #ifdef HB_BLOUSE
         lustre*=finish.y<.5?.57:.23;
        #else
         lustre*=fabricId==2.?.48:1.;
        #endif
-       outgoingLight*=mix(.76+.38*returnGain,1.,wire);
-       outgoingLight+=satin*lustre*(softbox+.19*rim)*(1.-wire);
+       outgoingLight*=mix(.69+.39*returnGain,1.,wire);
+       outgoingLight+=satin*lustre*(softbox+.12*rim)*(1.-wire);
        // Warm bounce from the floor lifts pale silk inside the pleats.
        // Use the original dye, so the gold can remain distinct on ivory.
        float ivory=smoothstep(.32,.90,dot(diffuse,vec3(.22,.7,.08)));
@@ -161,7 +188,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        vec2 density=fwidth(hbMetres);
        float coarse=fibreNoise(hbMetres*vec2(107.,412.))*(1.-smoothstep(.002,.005,density.y));
        float fine=fibreNoise(hbMetres*vec2(354.,125.))*(1.-smoothstep(.002,.005,density.x));
-       outgoingLight*=1.+(.13+.09*wire)*(coarse+fine);
+       outgoingLight*=1.+(.165+.15*wire)*(coarse+fine);
        #ifdef USE_AOMAP
         outgoingLight*=mix(.26+.24*ivory,1.,ambientOcclusion);
        #endif
@@ -233,10 +260,10 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  let drawing='',knots='0|1'
  function finishForm(bronze:boolean){
   const form=materials.get('plaster')!
-  form.color.set(bronze?'#895b39':'#19191c')
+  form.color.set(bronze?'#895b39':'#2c2b2a')
   form.metalness=bronze?.76:0
   form.roughness=bronze?.42:.48
-  form.specularIntensity=bronze?.82:.58
+  form.specularIntensity=bronze?.82:.40
  }
  function update(d:Design,onForm:boolean){
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
@@ -290,7 +317,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     m.anisotropy=velvet?.13:.29
    }
    if(part==='saree'){
-    m.specularIntensity=[.38,.55,.24,.51][d.fabric]
+    m.specularIntensity=[.25,.55,.24,.51][d.fabric]
     m.sheenRoughness=[.56,.47,.77,.39][d.fabric]
     m.sheenColor.copy(colour).lerp(new T.Color('#f7eddf'),[.12,.07,.26,.34][d.fabric])
    }
@@ -335,7 +362,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
  return {update,finishForm,motion,hanging,fittedSheet,dispose(){
   for(const map of maps)map.dispose()
   for(const {masks} of masksByView.values())masks.forEach(t=>t.dispose())
-  grain.dispose();uniforms.endpiece.value?.dispose()
+  grain.dispose();silk.dispose();uniforms.endpiece.value?.dispose()
   for(const m of materials.values())m.dispose()
  }}
 }

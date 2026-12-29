@@ -19,11 +19,18 @@ function flower(c:C,x:number,y:number,size:number,n=8){
 export function ornament(c:C,id:number,x:number,y:number,r:number,col:string,small=false){
  c.save();c.translate(x,y);c.scale(r/50,r/50);c.fillStyle=c.strokeStyle=col;c.lineWidth=small?3.5:2.4;c.lineCap='round';c.lineJoin='round'
  if(id===0){
-  path(c,'M0 41 Q-4 11 0 -6 M-2 31 Q-7 16 -24 12 M-1 22 Q9 7 21 6')
-  flower(c,0,-16,1.28)
-  leaf(c,-7,24,-.95,1.15);leaf(c,4,18,.84,1.06);leaf(c,-2,34,.92,.89)
-  flower(c,-24,10,.51,6);flower(c,22,5,.51,6)
-  dot(c,0,-44,2.4)
+  path(c,'M0 43V-35 M0 30 Q-37 28 -31 2 M0 30 Q37 28 31 2')
+  flower(c,0,-8,1.32,10)
+  for(const s of [-1,1]){
+   c.save();c.scale(s,1)
+   leaf(c,2,35,1.05,1.03);leaf(c,5,25,.72,1.07)
+   leaf(c,14,19,1.22,.97);leaf(c,24,8,.48,.77)
+   leaf(c,6,-23,.67,.81);dot(c,24,-15,3.7)
+   dot(c,13,36,2.3);dot(c,31,16,2.6)
+   c.restore()
+  }
+  leaf(c,0,-25,0,1.13)
+  dot(c,0,41,3.1)
  }else if(id===1){
   path(c,'M7 -41 C-19 -36 -39 -2 -32 21 C-26 49 22 50 30 20 C39 -11 1 -10 4 -25 C4 -35 23 -27 16 -18 C32 -24 29 -45 7 -41Z')
   path(c,'M-24 21 Q-31 0 -6 -29 Q-12 -12 13 -3 M-22 28 Q5 46 22 24')
@@ -139,26 +146,34 @@ function floralBorder(c:C){
  for(let i=0;i<2;i++){
   c.save()
   c.translate(i*192+96,113)
-  if(i)c.scale(1,-1)
-  path(c,'M-96 0 C-50 -86 52 -86 96 0 M-96 0 C-50 86 52 86 96 0')
+  // A continuous interlaced vine, enclosing a brocade rosette with
+  // two rows of seed stitches. The ground shows through each petal.
+  path(c,'M-96 0 C-45 -85 45 -85 96 0 M-96 0 C-45 85 45 85 96 0')
+  c.lineWidth=1.6
+  path(c,'M-96 -8 C-43 -86 43 -86 96 -8 M-96 8 C-43 86 43 86 96 8')
   for(const sign of [-1,1]){
    c.save();c.scale(sign,1)
-   path(c,'M44 29 Q69 24 87 -12 M48 -29 Q64 -30 69 -41')
-   for(let j=0;j<3;j++){
-    leaf(c,50+10*j,25-j*8,-.36-j*.23,1.15-j*.13)
-    leaf(c,51+10*j,-28+j*8,1.8-j*.31,1.1-j*.11)
+   for(const side of [-1,1]){
+    c.save();c.scale(1,side)
+    path(c,'M43 56 Q58 37 100 23')
+    for(let j=0;j<5;j++)leaf(c,49+10*j,54-j*8,.97-j*.29,.88)
+    for(let j=0;j<3;j++)leaf(c,54+9*j,21-j*6,-.36-j*.23,.77-j*.12)
+    c.restore()
    }
+   flower(c,87,47,.76,8)
    c.restore()
   }
-  for(let j=0;j<10;j++){
-   c.rotate(Math.PI/5)
-   path(c,'M0 -12 C-5 -16 -18 -38 -7 -41 Q0 -48 7 -41 C18 -38 5 -16 0 -12Z',true)
-   c.fillStyle='#111'
-   path(c,'M0 -14 Q-3 -29 0 -36 Q3 -29 0 -14Z',true)
+  for(let j=0;j<16;j++){
+   c.rotate(Math.PI/8)
+   path(c,'M0 -16 C-6 -17 -9 -37 0 -45 C9 -37 6 -17 0 -16Z',true)
+   c.fillStyle='#353535'
+   path(c,'M0 -18 Q-3 -30 0 -39 Q3 -30 0 -18Z',true)
    c.fillStyle='white'
-   dot(c,0,-50,2)
+   dot(c,0,-50,2.2);dot(c,9,-46,1.9)
   }
-  dot(c,0,0,10);c.fillStyle='#111';dot(c,0,0,6);c.fillStyle='white';dot(c,0,0,3)
+  c.lineWidth=2
+  for(const r of [16,48,54]){c.beginPath();c.arc(0,0,r,0,2*PI);c.stroke()}
+  flower(c,0,0,.69)
   c.restore()
  }
  c.restore()
@@ -188,8 +203,40 @@ function repeatMap(bytes:Uint8Array<ArrayBuffer>,w:number,h:number){
  t.generateMipmaps=true;t.needsUpdate=true
  return t
 }
-// One 32 mm sample of interlaced yarn. Opposing crowns alternate at
-// warp/weft crossings. The UV domain is common to both models.
+export function silkGrain(){
+ const side=512,pixels=new Uint8Array(side*side*4)
+ let seed=3542
+ function random(){
+  seed=(seed*16807)%2147483647
+  return seed/2147483647-.5
+ }
+ // Periodic filtered noise. Mipmaps average the individual filaments
+ // away at distance, leaving just the wide undulations in the silk.
+ for(let channel=0;channel<4;channel++){
+  const values=new Float32Array(side*side)
+  const layers=[
+   [[53,256,.62],[127,512,.42],[19,85,.5]],
+   [[512,128,.52],[217,73,.40],[154,256,.45]],
+   [[43,203,.65],[13,105,.44],[9,34,.36]],
+   [[21,43,.5],[35,26,.44],[7,7,.48]]
+  ][channel]
+  for(const [w,h,weight] of layers){
+   const grid=Float32Array.from({length:w*h},random)
+   for(let j=0;j<side;j++){
+    const fy=j*h/side,iy=Math.floor(fy),dy=fy-iy
+    const top=w*iy,bot=w*((iy+1)%h)
+    for(let i=0;i<side;i++){
+     const fx=i*w/side,x=Math.floor(fx),dx=fx-x,next=(x+1)%w
+     const a=grid[top+x]*(1-dx)+grid[top+next]*dx,b=grid[bot+x]*(1-dx)+grid[bot+next]*dx
+     values[i+side*j]+=weight*(a*(1-dy)+b*dy)
+    }
+   }
+  }
+  for(let i=0;i<values.length;i++)pixels[i*4+channel]=Math.min(255,Math.max(0,128+215*values[i]))
+ }
+ return repeatMap(pixels,side,side)
+}
+// Opposing crowns alternate at warp/weft crossings.
 export function yarn(){
  const n=128,bytes=new Uint8Array(n*n*4)
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -248,7 +295,7 @@ export function patterns(d:Design,spacing:number){
    if((i+j)%2===0||grid){
     m.save();m.translate(128+i*256,128+j*256)
     m.scale(unit/xStep,unit/yStep)
-    printTile(m,stamp,d,0,0,Math.min(fit,[76,79,65,68][k]))
+    printTile(m,stamp,d,0,0,Math.min(fit,[86,79,65,68][k]))
     m.restore()
    }
   }
