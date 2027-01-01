@@ -1,4 +1,6 @@
-import {suspension} from './suspension'
+import {tailor} from './tailor'
+import {artAtlas} from './inlay'
+import type {Cascade} from './cascade'
 import * as T from 'three'
 import {blouseDyes,type Design} from './domain'
 import {patterns,yarn,silkGrain} from './weave'
@@ -31,13 +33,16 @@ function compactMask(t:T.DataTexture){
  t.type=T.UnsignedShort4444Type
  return t
 }
-export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
+export function handloom(hanging:Cascade,form:T.Group,maxFilter:number,redraw:()=>void){
+ const flight=hanging.group
+ const art=artAtlas(redraw)
  const grain=yarn(),silk=silkGrain()
  silk.anisotropy=Math.min(maxFilter,4)
  grain.anisotropy=maxFilter
- const motion=inertia(),hanging=suspension((flight.getObjectByName('Flight') as T.Mesh).geometry)
+ const motion=inertia()
  const uniforms={
-  ...motion.uniforms,...hanging.uniforms,
+  ...art.uniforms,...motion.uniforms,
+  windowLight:{value:new T.Vector3(-.7,.6,.7).normalize()},
   jacquard:{value:null as T.Texture|null},selvedge:{value:null as T.Texture|null},
   yarnMap:{value:grain},silkGrain:{value:silk},
   endpiece:{value:null as T.Texture|null},rowHeight:{value:0},
@@ -91,23 +96,24 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     `)
     .replace('#include <opaque_fragment>',`
       #ifdef HB_FLIGHT
-       // Two long softboxes. The broad dyed silk return runs along the warp,
-       // with a shorter, narrower reflection on the metal-wrapped picks.
-       vec3 key=normalize(vec3(-1.8,2.6,3.6)-studioPoint);
+       // The hanging silk faces slightly downward. A long, low reflector
+       // catches the warp while the high window picks up the metallic weft.
+       vec3 key=normalize(windowLight*4.8+vec3(1.18,-.44,1.16)-studioPoint);
        vec3 rim=normalize(vec3(-.76,-3.7,2.75)-studioPoint);
        vec2 k=(normalize(key+vec3(0.,0.,1.))*tbn).xy;
        vec2 r=(normalize(rim+vec3(0.,0.,1.))*tbn).xy;
-       float spread=clamp(.56/roughnessFactor,.63,1.55);
-       float satin=exp(-dot(k*k,vec2(6.,26.))*spread)
-           +.97*exp(-dot(r*r,vec2(14.,7.))*spread);
-       float glint=exp(-dot(k*k,vec2(42.,13.))*spread)
-           +.85*exp(-dot(r*r,vec2(37.,11.))*spread);
+       float spread=clamp(.54/roughnessFactor,.63,1.55);
+       float satin=exp(-dot(k*k,vec2(6.,26.))*spread)+.96*exp(-dot(r*r,vec2(13.,7.))*spread);
+       float glint=exp(-dot(k*k,vec2(54.,13.))*spread)+.87*exp(-dot(r*r,vec2(44.,11.))*spread);
        float fill=clamp(dot(normal,key),0.,1.);
        float grazing=1.-abs(normal.z);
-       vec3 silk=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(.004))),.43);
-       vec3 returnLight=mix(silk*(.94*satin+.16*grazing),metalDye*(.62*glint+.17*satin),wire);
-       outgoingLight*=mix(.49+.34*fill,.81+.19*fill,wire);
-       outgoingLight+=returnLight*(1.-.56*reverseFace)*mix(1.,.51,loom.w*2.);
+       vec3 silk=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(.0035))),.45);
+       float silken=fabricId==2.?.46:fabricId==3.?.72:1.;
+       float metal=wire*finish.x;
+       float returnGain=(1.-.56*reverseFace)*mix(1.,.51,loom.w*2.);
+       outgoingLight*=mix(.51+.34*fill,.71+.2*fill,wire);
+       outgoingLight+=(1.-wire)*returnGain*(silk*(.88*satin+.135*grazing)*silken+.016*pow(satin,1.8));
+       outgoingLight+=metalDye*metal*(.052+.215*satin+(.69+.48*spark)*glint)*returnGain;
       #elif defined(HB_FRINGE)
        float roll=max(0.,dot(normal,normalize(vec3(-.46,.67,.93))));
        outgoingLight*=.51+.43*roll;
@@ -155,6 +161,8 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        float falloff=.92+.08*smoothstep(.86,1.59,castPoint.y);
        float powder=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5;
        outgoingLight=(outgoingLight*.83+card*(1.-metalness))*(1.-.75*cut.x+.052*cut.y)*falloff*(1.+.095*powder);
+       float cap=1.-smoothstep(.010,.011,lip);
+       outgoingLight=mix(outgoingLight,vec3(.86,.53,.21)*(.34+.77*upper+1.25*pow(strip,6.)+.52*rim+.08*powder),cap);
        #ifdef USE_AOMAP
         outgoingLight*=mix(.21,1.,ambientOcclusion);
        #endif
@@ -170,7 +178,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        float returnGain=(.22+.65*fold+.16*rim);
        float weight=1.-smoothstep(.12,.85,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
        vec3 satin=sqrt(max(diffuseColor.rgb,vec3(.0015)));
-       float lustre=.055+.084*weight;
+       float lustre=.068+.118*weight;
        #ifdef HB_BLOUSE
         lustre*=finish.y<.5?.57:.23;
        #else
@@ -178,6 +186,13 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
        #endif
        outgoingLight*=mix(.69+.39*returnGain,1.,wire);
        outgoingLight+=satin*lustre*(softbox+.12*rim)*(1.-wire);
+       #ifdef HB_SAREE
+        float glancing=exp(-dot(axes*axes,vec2(32.,85.)));
+        float silkWeight=fabricId==2.?.33:fabricId==3.?.57:1.;
+        outgoingLight*=1.-.13*weight*(1.-wire);
+        outgoingLight+=satin*weight*silkWeight*(.19*glancing+.032*rim)*(1.-wire);
+        outgoingLight+=metalDye*wire*(.105+.22*glancing);
+       #endif
        // Warm bounce from the floor lifts pale silk inside the pleats.
        // Use the original dye, so the gold can remain distinct on ivory.
        float ivory=smoothstep(.32,.90,dot(diffuse,vec3(.22,.7,.08)));
@@ -211,6 +226,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   return mat
  }
  const fittedSheet=fitCloth(form)
+ const shapeFit=tailor(form,fittedSheet)
  const maps=new Set<T.Texture>()
  function attach(mesh:T.Mesh,role:Role,fitted=false){
   const g=mesh.geometry
@@ -235,7 +251,7 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
    g.deleteAttribute('uv1')
   }
   if(mesh.material instanceof T.Material)mesh.material.dispose()
-  mesh.material=mat
+  mesh.material=mat;mesh.userData.role=role
  }
  const bundles:{sheet:T.Mesh;fringe:T.Mesh;air:boolean}[]=[]
  for(const [group,air] of [[flight,true],[form,false]] as const){
@@ -252,32 +268,40 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     slot==='blouse_trim'?(o.parent?.name==='Dori_and_latkans'?'cord':'binding'):
     o.name==='Tailoring_seams'?'seam':'blouse'
    attach(o,role,!air&&o!==fringe)
+   if(role==='flight'){
+    const material=materials.get(role)!
+    material.side=material.shadowSide=T.DoubleSide
+    o.receiveShadow=o.castShadow=true
+   }
+   if(role==='fringe')hanging.bindFringe(o)
   })
  }
  // Retain only the most recent masks per mode. Switching Fabric / On
  // form needn't regenerate both high-resolution tiles on each click.
  const masksByView=new Map<boolean,{key:string,masks:T.DataTexture[]}>()
  let drawing='',knots='0|1'
- function finishForm(bronze:boolean){
+ function finishForm(bronze:boolean,ivory=false){
   const form=materials.get('plaster')!
-  form.color.set(bronze?'#895b39':'#2c2b2a')
+  form.color.set(ivory?'#eddbbe':bronze?'#895b39':'#2b2826')
   form.metalness=bronze?.76:0
   form.roughness=bronze?.42:.48
   form.specularIntensity=bronze?.82:.40
  }
  function update(d:Design,onForm:boolean){
+  const changed=shapeFit(d)
+  art.update(d,fittedSheet.geometry)
   const f=fabrics[d.fabric],colour=new T.Color(d.colour)
   const dyes=blouseDyes(d)
   uniforms.borderDye.value.set(dyes.Border)
   uniforms.embroideredDye.value.set(dyes.Embroidery)
   const tint=uniforms.metalDye.value
   tint.copy(d.zari===3?colour.clone().lerp(new T.Color('#faf8ef'),.19):
-   new T.Color(['#efc782','#eef0f5','#eb9d71','','#bd853f'][d.zari]))
+   new T.Color(['#efc782','#eef0f5','#eb9d71','','#eab867'][d.zari]))
   const e=d.edge??defaultEdge,shape=chart(d.border,d.pallu??0,e)
   uniforms.rowHeight.value=shape.height/1000
   uniforms.knotDye.value.copy(e.match===1?colour:e.match===2?new T.Color(e.contrast):tint)
   uniforms.silkEnds.value=e.match===0?0:1
-  const style=[e.style,e.density].join('|')
+  const style=[e.style,e.density,d.fabric].join('|')
   for(const {sheet,fringe,air} of bundles){
    fringe.visible=e.style!==3
    if(style!==knots&&fringe.visible){
@@ -288,10 +312,11 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     if(next.material instanceof T.Material)next.material.dispose()
     fringe.geometry.dispose()
     fringe.geometry=geo
+    if(air)hanging.bindFringe(fringe)
    }
   }
   knots=style
-  uniforms.loom.value.set(shape.rail/1000,f.spacing*(d.art?.spacing??100)/100,f.grain,f.veil)
+  uniforms.loom.value.set((d.width??shape.rail)/1000,f.spacing*(d.art?.spacing??100)/100,f.grain,f.veil)
   uniforms.fabricId.value=d.fabric
   uniforms.finish.value.set(d.zari===3?.065:d.zari===4?.85:1,d.blouse??0,d.zari===4?1:0)
   motion.setFabric(f.wind);hanging.setFabric(f.wind)
@@ -317,16 +342,16 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
     m.anisotropy=velvet?.13:.29
    }
    if(part==='saree'){
-    m.specularIntensity=[.25,.55,.24,.51][d.fabric]
+    m.specularIntensity=[.39,.55,.24,.51][d.fabric]
     m.sheenRoughness=[.56,.47,.77,.39][d.fabric]
     m.sheenColor.copy(colour).lerp(new T.Color('#f7eddf'),[.12,.07,.26,.34][d.fabric])
    }
    if(part==='flight'||part==='fringe'){
-    m.specularIntensity=.16
-    m.roughness=f.rough+.125
-    m.sheen=f.sheen*1.18
-    m.sheenRoughness=.72
-    m.anisotropy=f.aniso*1.45
+    m.specularIntensity=[.32,.43,.23,.38][d.fabric]
+    m.roughness=f.rough+.035
+    m.sheen=f.sheen*1.14
+    m.sheenRoughness=.56
+    m.anisotropy=f.aniso*1.34
     m.sheenColor.copy(colour).lerp(new T.Color('#f8edd8'),.09)
    }
    if(part==='fringe'||part==='train'){
@@ -357,12 +382,13 @@ export function handloom(flight:T.Group,form:T.Group,maxFilter:number){
   }
   uniforms.jacquard.value=cached.masks[0]
   uniforms.selvedge.value=cached.masks[1]
+  return changed
  }
  finishForm(false)
- return {update,finishForm,motion,hanging,fittedSheet,dispose(){
+ return {update,finishForm,art,motion,hanging,fittedSheet,windowLight:uniforms.windowLight.value,dispose(){
   for(const map of maps)map.dispose()
   for(const {masks} of masksByView.values())masks.forEach(t=>t.dispose())
-  grain.dispose();silk.dispose();uniforms.endpiece.value?.dispose()
+  art.dispose();grain.dispose();silk.dispose();uniforms.endpiece.value?.dispose()
   for(const m of materials.values())m.dispose()
  }}
 }

@@ -3,6 +3,7 @@ import * as T from 'three'
 // Camera centres on the posed Nivi in metres. The small proof crops
 // use the same materials and centre as the larger, pannable views.
 export const closeups={
+ macro:{x:-.073,y:-.028,yaw:0,height:.103,zoom:7.4},
  border:{x:-.049,y:-.022,yaw:0,height:.144,zoom:9.2},
  detail:{x:-.120,y:.084,yaw:0,height:.126,zoom:10.7},
  pallu:{x:-.248,y:-.542,yaw:Math.PI,height:.232,zoom:3.15}
@@ -19,7 +20,7 @@ export function renderCloseups(renderer:T.WebGLRenderer,scene:T.Scene,stage:T.Gr
  try{
   renderer.setScissorTest(true)
   for(const button of buttons){
-   const {x,y,yaw,height}=closeups[button.dataset.closeup as Closeup]
+   const {x,y,yaw,height}=closeups[(button.dataset.closeup||'macro') as Closeup]
    const tile=button.querySelector('canvas')!
    const g=tile.getContext('2d')!
    const w=Math.min(tile.width,renderer.domElement.width)

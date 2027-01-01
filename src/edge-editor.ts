@@ -75,6 +75,8 @@ export function editEdge(panel:HTMLElement,footer:HTMLElement,design:Design,upda
   if(!button)return
   const key=button.dataset.trim!,value=Number(button.dataset.index)
   if(key==='page'){page=value;if(!page)previews();sync();return}
+  if(key==='border')delete design.width
+  if(key==='pallu'&&design.pieces)delete design.pieces[3]
   if(numeric.includes(key as Selection))design[key as Selection]=value
   else e[key as NumericEdge]=value
   apply()

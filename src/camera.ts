@@ -39,6 +39,20 @@ export function keepInView(points:Float32Array,yaw:number,pitch:number,
  return {x:x+moveX*width,y:y+moveY*height}
 }
 
+// Pan is always a displacement from the fitted portrait's optical centre.
+// It must never contain the composition offset, including after clamping.
+export function frameCentre(yaw:number,spanAtFit:number,ratio:number,height:number){
+ const tall=MathUtils.smoothstep(.72-ratio,0,.20)
+ const y=.007*(1-MathUtils.smoothstep(height,510,590))+.083*tall
+ return {x:.052*Math.cos(yaw),y:-y*spanAtFit}
+}
+
+export function constrainPan(points:Float32Array,yaw:number,pitch:number,origin:{x:number,y:number},
+ x:number,y:number,width:number,height:number,margin=.24){
+ const safe=keepInView(points,yaw,pitch,x+origin.x,y+origin.y,width,height,margin)
+ return {x:safe.x-origin.x,y:safe.y-origin.y}
+}
+
 // Interpolate the offset in world units per pixel. An off-centre
 // inspection returns to the full frame in proportion to magnification.
 export function zoomReturn(current:number,next:number){
@@ -51,11 +65,11 @@ export function zoomReturn(current:number,next:number){
 // separate short section below 100% for extra space around the train.
 export const fromScale=(v:number)=>v<0?Math.pow(.6,-v/2):Math.pow(12,v/10)
 export const toScale=(z:number)=>Math.log(z)*(z<1?-2/Math.log(.6):10/Math.log(12))
-const steps=[.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12]
-export function zoomStep(current:number,inward:boolean){
+const steps=[.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12,16,20,24,32,40,48]
+export function zoomStep(current:number,inward:boolean,limit=12){
  const index=steps.findIndex(v=>v>current+(inward?.005:-.005))
- if(index<0)return 12
- return steps[Math.max(0,inward?index:index-1)]
+ if(index<0)return limit
+ return Math.min(limit,steps[Math.max(0,inward?index:index-1)])
 }
 
 // Reproject the point under the old cursor or pinch midpoint, then

@@ -1,8 +1,10 @@
 # HB Saree Atelier
 
-A single-page design and consultation site for HB. The production project is **hb-saree-atelier** on Vercel, linked to **PRB18/HB_saree_atelier** on GitHub. The website is accessible to anyone with the URL. The source repository is private. Use the site on an authorised device and keep personal client material out of this repository.
+A single-page design and consultation site for HB. The production project is **hb-saree-atelier** on Vercel, linked to **PRB18/HB_saree_atelier** on GitHub. The website is accessible to anyone with the URL. This repository is public. Use the site on an authorised device and keep personal client material out of this repository.
 
 Run the build instructions below or use the standalone release. The ready-to-open site is in `dist/index.html`. Open that file directly in a recent desktop Chrome or Edge browser with graphics acceleration enabled. The file includes its own fonts, 3D models, and application code. No login, network connection, or Blender installation is needed for appointments.
+
+See the [current design, artwork, and verification guide](COUTURE.md) for the latest controls and the rebuild steps for the editable Blender scene.
 
 ## Running a consultation
 
@@ -98,7 +100,7 @@ Push reviewed changes to main to trigger the connected Vercel build. The build u
 
 ## Blender source
 
-The floating model remains in `assets/silk.glb`. The old `tools/loom.py`, `assets/Atelier.blend` and `assets/fitting.glb` are legacy files. The fitting uses `assets/atelier-clay.glb`. The build embeds the Three.js Draco decoder for offline use.
+The floating model uses the settled chart in `assets/flight.npy` and the interactive surface in `src/cascade.ts`. The old `tools/loom.py`, `assets/Atelier.blend` and `assets/fitting.glb` are legacy files. The fitting uses `assets/atelier-clay.glb`. The build embeds the Three.js Draco decoder for offline use.
 
 [MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb/) is a build-time tool only. The anatomical base, morph targets and game rig are from the [CC0 core](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). No external asset packs were used. Verify the extension archive SHA-256 against `c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad`. Extract the extension contents under `qa-output/mpfb/` so that the manifest is directly inside it. Create the `qa-output/anatomy` directory.
 

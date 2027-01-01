@@ -37,6 +37,7 @@ function normalize(text){
    await page.waitForSelector('.loading',{state:'hidden',timeout:45000})
    const scene=page.locator('#scene')
    assert(await scene.isVisible())
+   await page.click('#tools')
    const act=n=>page.click('[data-act='+n+']')
    const preset=n=>page.click('[data-closeup='+n+']')
    const frame=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))

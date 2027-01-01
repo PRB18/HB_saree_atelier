@@ -1,0 +1,52 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url')
+;(async()=>{
+ const b=await chromium.launch({headless:true,channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-networking']})
+ try{
+ const p=await b.newPage({viewport:{width:1280,height:800},offline:true,reducedMotion:'reduce'})
+ const errors=[]
+ p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+ p.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.log(e.text().slice(0,330))}})
+ p.setDefaultTimeout(5000)
+ await p.goto(pathToFileURL(path.resolve('dist/index.html')).href)
+ await p.waitForSelector('.loading',{state:'hidden',timeout:45000})
+ const click=s=>p.click(s),wait=()=>p.waitForTimeout(420)
+ const shot=async n=>{await wait();await p.screenshot({path:'qa-output/test-'+n+'.png'})}
+ const sel=(s,val)=>p.selectOption(s,String(val))
+ const set=(s,value)=>p.locator(s).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))},value)
+ const file=await p.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=512;c.height=512
+   const g=c.getContext('2d')
+   g.font='bold 242px Georgia';g.fillStyle='#fffbaa';g.textAlign='center';g.fillText('HB',256,330)
+   g.beginPath();g.arc(256,256,232,0,Math.PI*2);g.lineWidth=14;g.strokeStyle='#ffd15e';g.stroke()
+   return c.toDataURL().split(',')[1]
+ })
+ const upload=async()=>{await p.setInputFiles('#upload',{name:'HB.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')});await wait()}
+ await shot('main')
+ await click('[data-act=personal]');await upload();await click('#repeat');await shot('single')
+ await sel('#area',6);await upload();await shot('front')
+ await sel('#area',7);await upload();await shot('back')
+ await sel('#area',12);await upload();await shot('hem')
+ await sel('#area',9);await upload();await shot('sleeve')
+ await click('#commit')
+ await click('[data-tab=blouse]');await click('[data-act=cut]');await sel('#front',2);await set('#short',92);await set('#bell',75);await shot('short')
+ await sel('#back',1);await shot('raised')
+ await click('#commit');await click('[data-tab=fabric]');await click('#tools');await click('[data-act=cloth]')
+ await shot('floating')
+ await click('[data-act=personal]');await shot('flat');await click('#repeat');await shot('repeat')
+ await click('#discard');await click('#tools');await click('[data-act=form]');await click('#tools');await shot('return')
+ await click('[data-act=more]');await click('[data-act=sample]');await upload();await click('#sampleCanvas canvas');await click('#discard')
+ await click('[data-act=personal]');await click('#crop');await set('#cropLeft',10);await click('#useCrop');await click('#draw')
+ const pen=await p.locator('#sketch canvas').boundingBox()
+ await p.mouse.move(pen.x+25,pen.y+25);await p.mouse.down();await p.mouse.move(pen.x+145,pen.y+145,{steps:5});await p.mouse.up()
+ await click('#useInk');await click('#commit')
+ await click('.history [data-act=undoDesign]');await click('.history [data-act=redoDesign]')
+ await click('#tools');await click('#setting');await click('[data-act=porcelain]');await click('[data-act=ivory]');await click('#setting');await click('#tools')
+ await sel('#light',2);await click('[data-act=lighting]');await set('#azimuth',70)
+ await shot('ivory')
+ await click('#tools');await click('[data-act=loupe]');await p.mouse.move(440,310);await shot('lens');await p.keyboard.press('Escape')
+ await p.locator('#scene').press('ArrowRight');await p.locator('#scene').press('Home')
+ await click('[data-act=full]');await click('[data-act=full]')
+ console.log('OK',errors)
+ assert.deepEqual(errors,[])
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

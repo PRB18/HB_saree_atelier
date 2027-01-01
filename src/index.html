@@ -13,18 +13,23 @@
 <main>
  <section id="studio" aria-label="3D preview" data-backdrop="room">
   <div id="view"><div class="shadow"></div><div id="static" hidden></div></div>
-  <canvas id="scene" aria-label="Interactive saree. Drag sideways or use left and right to rotate at any zoom. Scroll, pinch or use plus and minus to zoom. Drag vertically to move. Use Pan for free movement, Space to turn, and Home to reset." tabindex="0"></canvas>
+  <canvas id="silkCast" width="240" height="220" aria-hidden="true" hidden></canvas>
+  <canvas id="departing" hidden aria-hidden="true"></canvas>
+  <canvas id="scene" aria-label="Interactive saree. Drag sideways or use left and right to rotate at any zoom. Scroll, pinch or use plus and minus to zoom. While zoomed, drag vertically to move. In Floating, choose Lift and pull a fold or use arrow keys. Use two fingers or Pan for free movement, Space to turn, and Home to reset." tabindex="0"></canvas>
   <div id="viewtop">
    <span class="tag">Fitting room</span>
-   <div class="mode glass" role="group" aria-label="Preview mode">
-    <button data-act="form" data-icon="dress">Draped</button><button data-act="cloth" data-icon="wave">Floating</button>
+   <div id="previewModes">
+    <div class="mode glass" role="group" aria-label="Preview mode">
+     <button data-act="form" data-icon="dress" aria-controls="scene">Draped</button>
+     <button data-act="cloth" data-icon="wave" aria-controls="scene">Floating</button>
+    </div>
+    <select id="preset" class="glass" aria-label="Floating saree view">
+     <option value="full">Full saree</option><option value="pallu">Pallu</option>
+     <option value="corner">Corner</option><option value="border">Border</option><option value="detail">Weave</option><option value="thread">Threads</option>
+    </select>
+    <div id="floatViews" role="group" class="glass" aria-label="Floating saree view"></div>
    </div>
    <div class="utilities">
-   <div class="lens glass">
-    <button data-act="detail" aria-pressed="false" data-icon="lens"><span>Detail</span></button>
-    <label class="preset" title="Choose camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="preset" aria-label="Camera view"><option value="full">Full drape</option><option value="pallu">Pallu</option><option value="corner">Pallu corner</option><option value="border">Border</option><option value="detail">Fabric close-up</option></select></label>
-   </div>
-
     <div class="setting">
      <button class="glass" id="setting" data-icon="sliders" aria-expanded="false" aria-controls="appearance" aria-label="Studio backdrop and mannequin"></button>
      <div id="appearance" hidden>
@@ -37,6 +42,7 @@
       <div role="group" aria-label="Mannequin finish">
        <strong>Mannequin</strong>
        <button data-act="black" aria-pressed="true"><i></i>Matte black</button>
+       <button data-act="porcelain" aria-pressed="false"><i></i>Porcelain</button>
        <button data-act="bronze" aria-pressed="false"><i></i>Bronze</button>
       </div>
      </div>
@@ -45,8 +51,11 @@
     <button data-act="full" class="glass" data-icon="expand" aria-label="Expand preview"></button>
    </div>
   </div>
+  <canvas id="loupe" hidden width="370" height="370"></canvas>
+  <button id="exitLoupe" hidden>Close lens</button>
   <div class="loading" role="status">Preparing silk…</div>
   <div class="inspection">
+   <div id="detailTools"><button data-act="loupe" data-icon="lens">Lens</button><button data-act="tour" data-icon="play">Reveal</button></div>
    <div id="closeups" role="group" aria-label="Textile details" hidden>
     <button data-closeup="border" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas><span>Border</span></button>
     <button data-closeup="detail" aria-pressed="false"><canvas width="160" height="136" aria-hidden="true"></canvas><span>Weave</span></button>
@@ -56,8 +65,10 @@
     <div id="gesture" class="glass" role="group" aria-label="Drag mode" hidden>
      <button data-act="rotate" data-icon="orbit" aria-label="Rotate" aria-pressed="true">Rotate</button>
      <button data-act="pan" data-icon="move" aria-label="Pan" aria-pressed="false">Pan</button>
+     <button data-act="lift" data-icon="hand" aria-label="Lift fabric" aria-pressed="false" hidden>Lift</button>
     </div>
   <div class="controls">
+   <button id="tools" aria-expanded="false" aria-label="View tools" data-icon="sliders">View</button>
    <div class="dock glass">
     <button data-act="spin" data-icon="spin" aria-label="Auto-rotate" aria-pressed="false">360°</button>
     <i></i>
@@ -72,13 +83,17 @@
    <div class="hint"><span id="dragHint">Drag to rotate</span><span class="wheelHint">Scroll to zoom</span><span class="touchHint">Pinch to zoom</span></div>
   </div>
  </section>
- <aside aria-label="Consultation">
-  <button data-act="sheet" aria-label="Expand controls" aria-expanded="false" data-icon="down"></button>
+ <aside id="customisation" aria-label="Consultation">
+  <button data-act="sheet" aria-label="Enlarge customisation panel" aria-expanded="false" aria-controls="scroll"></button>
+  <button data-act="collapse" data-icon="down" aria-label="Hide customisation panel" aria-expanded="true" aria-controls="customisation"></button>
   <div id="designHead">
+   <div class="kicker">Nivi drape</div>
    <div class="row"><h1 tabindex="-1">Design your saree</h1><div class="history">
     <button data-act="undoDesign" data-icon="undo" aria-label="Undo design change" disabled></button>
     <button data-act="redoDesign" data-icon="redo" aria-label="Redo design change" disabled></button>
    </div></div>
+   <div id="subtitle"></div>
+   <button id="macro" aria-label="Inspect the weave" data-icon="expand" data-act="macro"><canvas width="900" height="382"></canvas></button>
    <div class="categories" role="tablist" aria-label="Customise your saree">
     <button role="tab" id="tab-fabric" aria-controls="panel" data-tab="fabric">Fabric</button>
     <button role="tab" id="tab-motif" aria-controls="panel" data-tab="motif">Motifs</button>
@@ -93,6 +108,6 @@
 <dialog aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title"></h2><button data-act="close" data-icon="close" aria-label="Close"></button></div><div id="modal-content"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="paper"></div>
-<script type="application/octet-stream" id="silk">@silk@</script><script type="application/octet-stream" id="fitting">@fitting@</script>
+<script type="application/octet-stream" id="fitting">@fitting@</script>
 <script>/*JS*/</script>
 </body></html>

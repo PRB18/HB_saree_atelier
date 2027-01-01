@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,BoxGeometry} from 'three'
-import {cameraGuide,keepInView,zoomFocus,zoomReturn,fromScale,toScale,zoomStep,orbitDelta} from '../src/camera.ts'
+import {cameraGuide,keepInView,frameCentre,constrainPan,zoomFocus,zoomReturn,fromScale,toScale,zoomStep,orbitDelta} from '../src/camera.ts'
 
 test('magnification steps and logarithmic slider agree across the zoom range',()=>{
  for(const z of [.6,.8,1,1.2,1.5,2,3,6,8,12]){
@@ -31,6 +31,23 @@ test('a wheel or pinch retains the world point under its moving anchor',()=>{
   const focus=zoomFocus(x,y,a,b,ax,ay,dx,dy)
   assert(Math.abs(focus.x+(ax+dx)*b-(x+ax*a))<1e-8)
   assert(Math.abs(focus.y-(ay+dy)*b-(y-ay*a))<1e-8)
+ }
+})
+
+test('reprojecting the fitted portrait cannot build up a pan offset',()=>{
+ const guide=new Float32Array([0,0,0,.05,-.1,0,.12,-.08,.02])
+ for(const [ratio,height] of [[1.2,800],[.5,800],[.65,490]]){
+  for(const yaw of [0,Math.PI/4,Math.PI]){
+   const origin=frameCentre(yaw,2,ratio,height)
+   for(const input of [{x:0,y:0},{x:.025,y:.015},{x:9,y:-4}]){
+    const project=({x,y})=>constrainPan(guide,yaw,0,origin,x,y,1.6*ratio,1.6)
+    const start=project(input)
+    if(input.x<1)assert(Math.hypot(input.x-start.x,input.y-start.y)<1e-9)
+    let pan=start
+    for(let i=0;i<100;i++)pan=project(pan)
+    assert(Math.hypot(pan.x-start.x,pan.y-start.y)<1e-9)
+   }
+  }
  }
 })
 

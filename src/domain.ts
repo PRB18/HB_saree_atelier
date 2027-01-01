@@ -1,3 +1,4 @@
+import type {Personal} from './personal.ts'
 import {type Edge,edgeNotes} from './edge.ts'
 export const fabrics=['Banarasi','Kanjivaram','Chanderi','Organza'] as const
 export const motifs=['Buti','Paisley','Lotus','Plain','Jaal','Asavali','Peacock','Temple','Ashrafi','Mayilkan','Parrot','Gaj','Poppy','Jali','Rudraksha','Hamsa','Gulab','Chinar','Patola','Kalka bel'] as const
@@ -18,7 +19,7 @@ export const colours=[
  ['Champagne','#ebd7ad'],['Sage','#90a48a'],['Midnight blue','#293b65'],['Aubergine','#683f62'],
  ['Ivory','#fff1d5'],['Black','#101117']
 ] as const
-export type Design={fabric:number;motif:number;colour:string;border:number;zari:number;pallu?:number;blouse?:number;art?:Art;edge?:Edge;dyes?:BlouseDyes}
+export type Design=Personal & {fabric:number;motif:number;colour:string;border:number;zari:number;pallu?:number;blouse?:number;art?:Art;edge?:Edge;dyes?:BlouseDyes}
 export const blouseParts=['Blouse','Border','Embroidery','Tassels'] as const
 export type BlouseDyes=Partial<Record<typeof blouseParts[number],string>>
 export function validDyes(value:unknown){
@@ -31,7 +32,7 @@ export function blouseDyes(d:Design){
  const thread=d.dyes?.Embroidery??'#892e3e'
  return {Blouse:d.dyes?.Blouse??deeper,Border:d.dyes?.Border??trim,Embroidery:thread,Tassels:d.dyes?.Tassels??'#91293b'}
 }
-export const initial:Design={fabric:0,motif:0,colour:colours[0][1],border:1,zari:0,pallu:0,blouse:0}
+export const initial:Design={fabric:0,motif:0,colour:colours[0][1],border:1,zari:4,pallu:0,blouse:0}
 export const fields=[
  ['blouse','Blouse length',25,58,32,'Shoulder to blouse hem'],
  ['sleeve','Sleeve length',9,70,52,'From shoulder tip to cuff'],

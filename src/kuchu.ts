@@ -12,7 +12,9 @@ export function kuchu(g:T.BufferGeometry,air:boolean,e:Readonly<Edge>){
   edge.push({v:uv.getY(i),p:new T.Vector3().fromBufferAttribute(position,i),w:uv1.getY(i)})
  edge.sort((a,b)=>a.v-b.v)
  if(edge.length<2)throw Error('Pallu edge missing')
- if(air)return hangingKnots(edge.filter((q,i)=>!i||q.v!==edge[i-1].v),count,style)
+ // Hanging knots are bound relative to the straight selvedge, then
+ // carried by the animated edge, even when rebuilt during a lift.
+ if(air)return hangingKnots([{v:0,p:new T.Vector3(-2.75,.575,0)},{v:1,p:new T.Vector3(-2.75,-.575,0)}],count,style)
  const pos:number[]=[],tex:number[]=[],contact:number[]=[],idx:number[]=[]
  for(let i=0;i<count;i++){
   const h=(i+.5)/count

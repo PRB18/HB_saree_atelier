@@ -40,8 +40,18 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
  shadow.intensity=.72
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
+ let selected=0,direction=0,current=false
  function setFitted(fitted:boolean){
-  lights[0].castShadow=fitted
+  current=fitted
+  // The floating cloth needs a wider light frustum. Its moving folds
+  // cast onto the silk behind them, including during the opening.
+  lights[0].castShadow=true
+  const extent=fitted?.94:3.25
+  Object.assign(shadow.camera,{left:-extent,right:extent,top:fitted?1.15:extent,bottom:fitted?-1.15:-extent,near:fitted?4:.12,far:fitted?10:19})
+  shadow.camera.updateProjectionMatrix()
+  shadow.normalBias=fitted?.0022:.008
+  shadow.bias=fitted?-.00016:-.00038
+  shadow.intensity=fitted?.72:.48
   // The open fabric has its own softbox response in the warp shader.
   // Keep the measuring light neutral, with warmth at the edges on form.
   renderer.toneMapping=fitted?T.ACESFilmicToneMapping:T.NeutralToneMapping
@@ -49,14 +59,30 @@ export function studio(scene:T.Scene,renderer:T.WebGLRenderer){
   scene.environmentIntensity=fitted?.43:1
   const rig=fitted?
    [[-4.6,4.8,3.9,2.75,0xfff1e4],[4.2,2.8,-2.5,2.62,0xffdbad],[1,1,4,.17,0xe0edff]]:
-   [[-4.7,3.5,3.8,1.42,0xffffff],[3.5,2.1,-3.4,1.02,0xffffff],[2,1,4,.14,0xffffff]]
+   [[-4.7,3.5,3.8,1.68,0xffffff],[3.5,2.1,-3.4,1.52,0xffdda4],[2,1,4,.11,0xffffff]]
+  // Window, neutral, evening, bridal and high contrast studio.
+  const setups=[
+   [1,1,1,0xffecd7,0xffd7a2,.45,.99],
+   [1.1,.62,2.45,0xf8fbff,0xf3f7ff,.64,1],
+   [.64,1.04,.48,0xffc188,0xff9848,.23,.89],
+   [1.24,1.13,1.77,0xffdeaf,0xffc992,.51,1.07],
+   [1.3,.88,.1,0xfff8ed,0xcbdfff,.18,.95]
+  ]
+  const [a,b,c,key,rim,env,exp]=setups[selected]
+  scene.environmentIntensity=env*(fitted?1:1.8)
+  renderer.toneMappingExposure=exp
+  rig[0][4]=key;rig[1][4]=rim
+  rig[0][0]+=direction*.10
+  rig[0][1]=selected===4?2.2:4.8
   rig.forEach(([x,y,z,power,tint],i)=>{
    const light=lights[i]
-   light.position.set(x,y,z);light.intensity=power;light.color.setHex(tint)
+   light.position.set(x,y,z)
+   if(!fitted)light.position.setLength(9)
+   light.intensity=power*[a,b,c][i];light.color.setHex(tint)
   })
  }
  setFitted(false)
- return {setFitted,dispose(){scene.environment=null;shadow.dispose();env.dispose()}}
+ return {setFitted,light(index:number,value:number){selected=index;direction=value;setFitted(current)},dispose(){scene.environment=null;shadow.dispose();env.dispose()}}
 }
 
 // A density print of the actual hem and train. The floor plane rotates
@@ -84,4 +110,65 @@ export function footprint(sheet:T.Mesh){
  floor.scale.y=-1
  floor.renderOrder=-2
  return floor
+}
+
+
+// Soft wall projection plus a short reflection across the satin floor.
+// Project a decimated silhouette from the live mesh instead of reading
+// back the GPU framebuffer during drags. The light moves with the studio.
+export function silkCast(canvas:HTMLCanvasElement){
+ const ctx=canvas.getContext('2d')!,w=canvas.width,h=canvas.height
+ const vp=new T.Matrix4(),point=new T.Vector3()
+ let xs=new Float32Array(),ys=new Float32Array()
+ let last=-1
+ return (mesh:T.Mesh,camera:T.Camera,light:T.Vector3,zoom:number,room:boolean,now:number,moving:boolean)=>{
+  if(zoom>1.7){canvas.hidden=true;return}
+  if(moving&&!canvas.hidden&&now-last<50)return
+  last=now;canvas.hidden=false
+  const attr=mesh.geometry.getAttribute('position')
+  const {cols,rows,sub}=mesh.userData.grid
+  const stride=cols*sub+1
+  if(xs.length!==cols+1){xs=new Float32Array(cols+1);ys=new Float32Array(cols+1)}
+  vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+  const strength=1-T.MathUtils.smoothstep(zoom,1.03,1.7)
+  ctx.clearRect(0,0,w,h)
+  ctx.fillStyle='#1a0c05'
+  ctx.globalAlpha=.26*strength
+  for(let i=0;i<=cols;i++){
+   let low=-Infinity
+   for(let j=0;j<=rows;j++){
+    point.fromBufferAttribute(attr,(i+j*stride)*sub).applyMatrix4(vp)
+    const x=(1+point.x)*w*.5,y=(1-point.y)*h*.5
+    if(y>low){low=y;xs[i]=x}
+   }
+   ys[i]=low
+  }
+  // Trace the two long boundaries in opposite order.
+  ctx.beginPath()
+  for(let i=0;i<=cols;i++){
+   point.fromBufferAttribute(attr,i*sub).applyMatrix4(vp)
+   ctx.lineTo((1+point.x)*w*.5-light.x*25,(1-point.y)*h*.5+light.y*18)
+  }
+  for(let i=cols;i>=0;i--){
+   point.fromBufferAttribute(attr,(i+rows*stride)*sub).applyMatrix4(vp)
+   ctx.lineTo((1+point.x)*w*.5-light.x*25,(1-point.y)*h*.5+light.y*18)
+  }
+  ctx.fill()
+  if(!room)return
+  const tint=(mesh.material as T.MeshPhysicalMaterial).color.getStyle()
+  // Composite each pool once. The end-on and portrait views otherwise
+  // stack many translucent patches onto the same few floor pixels.
+  ctx.beginPath()
+  for(let i=0;i<=cols;i++){
+   const amount=T.MathUtils.clamp(ys[i]/h,.15,.9)
+   const x=xs[i]-light.x*11,y=h*.842+amount*5
+   ctx.moveTo(x+14,y)
+   ctx.ellipse(x,y,14,3+amount*4,0,0,Math.PI*2)
+  }
+  ctx.globalAlpha=.16*strength;ctx.fillStyle='#250f04';ctx.fill()
+  ctx.beginPath()
+  for(let i=0;i<=cols;i++)ctx.rect(xs[i]-9,h*.924,18,15)
+  ctx.globalAlpha=.078*strength;ctx.fillStyle=tint;ctx.fill()
+  ctx.globalAlpha=1
+ }
 }

@@ -1,11 +1,12 @@
+import {artShader,layThreads} from './inlay'
 import {panelMM} from './edge'
-import {swingShader} from './suspension'
 // Seam normals in the fitted model's Y-up coordinate system.
 const wristAxis='p.x<-.16?vec3(.089,1.,-.369):vec3(.76,.241,-.61)'
 // Contact is a second glTF channel. X holds local ambient visibility.
 // Y packs the side of the sheet and the artist-defined release weight.
-export const grainVertex=swingShader+`
+export const grainVertex=`
 attribute vec2 contact;
+varying vec3 clothLocal;
 #ifdef HB_PLASTER
  varying vec3 castPoint;
  varying vec3 jointAxis;
@@ -31,6 +32,7 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
  hbAO=contact.x;
  hbReverse=step(.5,contact.y);
  float freePart=clamp((contact.y-.64*hbReverse)/.36,0.,1.);
+ clothLocal=p;
  hbMetres=uv;
  #if defined(HB_BLOUSE) || defined(HB_SAREE)
   dressPoint=p;
@@ -56,7 +58,6 @@ void settle(vec3 p,inout vec3 n,out vec3 offset){
   hbMetres*=vec2(5.5,1.15);
  #endif
  #if defined(HB_FLIGHT) || defined(HB_FRINGE)
-  offset=suspensionOffset(p,n);
   #ifdef HB_FLIGHT
    studioPoint=mat3(modelViewMatrix)*(p+offset);
   #endif
@@ -147,6 +148,10 @@ varying vec2 hbMetres;
   #endif
  }
 #endif
+#ifdef HB_FLIGHT
+ uniform vec3 windowLight;
+ uniform sampler2D silkGrain;
+#endif
 uniform sampler2D jacquard,selvedge,yarnMap,endpiece;
 uniform float rowHeight,silkEnds,fabricId;
 uniform vec3 knotDye;
@@ -155,6 +160,7 @@ uniform vec3 metalDye,finish,borderDye,embroideredDye;
 uniform vec4 loom;
 float alloy,wire,reverseFace,roughMap,spark,hbOcclusion;
 vec2 relief;
+${artShader}
 float clothRoughness(float base){
  #if defined(HB_FLIGHT) || defined(HB_SAREE)
   return clamp(mix(base,.385+.08*finish.z,wire)+.12*reverseFace+.22*(roughMap-.52),.29,.86);
@@ -170,6 +176,9 @@ void surface(inout vec4 dye){
  vec4 stamp=vec4(.5,.5,0.,.62);
  float base=1.;
  reverseFace=hbReverse;
+ #ifdef HB_FLIGHT
+  reverseFace=gl_FrontFacing?0.:1.;
+ #endif
  float line=0.;
  #if defined(HB_SAREE) || defined(HB_FLIGHT)
   float edge=min(p.y,1.15-p.y);
@@ -241,6 +250,9 @@ void surface(inout vec4 dye){
    vec2 bevel=vec2(l-rt,low-high)*.43;
    body=mix(body,vec4(.502+bevel,face,.62-.31*face),pallu);
   }
+  if(artLayout[1].z>0.&&pallu<.5)body=vec4(.502,.502,0.,.62);
+  if(artLayout[3].z>0.&&pallu>.5)body=vec4(.502,.502,0.,.62);
+  if(artLayout[2].z>0.)border=vec4(.502,.502,rail,.62);
   stamp=mix(body,border,rim);
   base*=1.-.25*rim-.18*pallu*(1.-rim);
   line=exposed*(1.-smoothstep(.001-fw,.0025+fw,edge));
@@ -405,6 +417,29 @@ void surface(inout vec4 dye){
   // The return floats on the back catch a broader, more subdued reflection.
   wire*=mix(1.,.88+.12*floats,reverseFace);
   alloy=wire*finish.x;
+ #ifdef HB_FLIGHT
+  // Bias creases cross several motifs. Their highlights use the warp
+  // frame so they turn with the cloth and meet the selvedge continuously.
+  vec4 micro=texture2D(silkGrain,p*3.12)-.5;
+  vec4 flecks=texture2D(silkGrain,p*.94)-.5;
+  float phaseA=51.*p.x+22.*p.y+3.*sin(p.x*5.2-p.y*3.)+sin(23.*p.y+4.*p.x);
+  float phaseB=92.*p.x-37.*p.y+sin(31.*p.x+9.*p.y);
+  float crimp=sin(phaseA)*(.56+.44*cos(7.*p.x+4.*p.y));
+  float crossFold=sin(phaseB)*(.45+.42*sin(4.4*p.x+11.*p.y));
+  relief+=vec2(.053,.025)*crimp+vec2(.033,-.017)*crossFold;
+  relief+=micro.rg*.13+flecks.rg*.048;
+  // Alternating over-under crowns resolve into individual yarns in
+  // inspection mode, then filter back to satin below the pixel limit.
+  vec2 fine=1.-smoothstep(vec2(.00014),vec2(.00048),footprint);
+  float warp=sin(8270.*p.x+.51*micro.r)*fine.x;
+  float weft=cos(7270.*p.y+.32*micro.g)*fine.y;
+  float crossing=.5+.5*sin(4135.*p.x)*cos(3635.*p.y);
+  relief+=vec2(.094*warp*crossing,.123*weft*(1.-crossing));
+  slub+=.17*micro.b+.12*flecks.g+.084*(warp*crossing+weft*(1.-crossing));
+  roughMap+=.26*micro.a+.15*flecks.a;
+  zari*=.89+.42*micro.g+.23*flecks.a;
+  hbOcclusion*=.952+.048*crimp;
+ #endif
  #elif defined(HB_FRINGE) || defined(HB_TRAIN)
   zari=knotDye;
   wire*=1.-.86*silkEnds;
@@ -428,6 +463,7 @@ void surface(inout vec4 dye){
   zari*=.88+.38*silk.g+.16*flecks.a;
  #endif
  dye.rgb=mix(fibre,zari,wire)*(1.+slub);
+ ${layThreads}
 }
 `
 

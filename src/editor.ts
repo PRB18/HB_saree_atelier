@@ -86,7 +86,7 @@ export function editMotif(panel:HTMLElement,foot:HTMLElement,original:Design,mod
    panel.innerHTML='<div class="row"><h1>Motif studio</h1><button class="link" id="browse">Library</button></div>'+
     '<p class="sub">Draw on the tile. The repeat updates on the saree.</p>'+
     '<div class="drawing"><canvas id="art" width="512" height="512" aria-label="Draw motif or place stamp. Use arrow keys and Space to mark." tabindex="0"></canvas>'+
-    '<div class="tools"><button data-tool="ink">Pen</button><button data-tool="erase">Eraser</button><button data-tool="stamp">Stamp</button><button aria-pressed="false" id="mirror">Mirror</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="clearArt">Clear</button></div></div>'+
+    '<div class="drawingTools"><button data-tool="ink">Pen</button><button data-tool="erase">Eraser</button><button data-tool="stamp">Stamp</button><button aria-pressed="false" id="mirror">Mirror</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="clearArt">Clear</button></div></div>'+
     '<div class="row" id="pickStamp" hidden><label for="stamp">Stamp</label><select id="stamp">'+motifs.map((n,i)=>i===3?'':'<option value="'+i+'">'+n+'</option>').join('')+'</select></div>'+
     '<label class="slider"><span id="weightLabel">Pen width</span><input type="range" min="3" max="50" id="weight"><output></output></label>'+
     '<div class="label">Repeat</div><div class="segment repeats">'+['Offset','Grid','Trellis'].map(n=>'<button aria-pressed="'+(art.repeat===n)+'">'+n+'</button>').join('')+'</div>'+

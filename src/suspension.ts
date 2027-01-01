@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // A cable of coupled pendulums along the two supports. Each station has
-// a primary swing and a second, delayed hem angle. Rest is the Blender solve.
+// a primary swing and a second, delayed hem angle. Rest follows the current hanging pose.
 const count=15
 export function suspension(g:T.BufferGeometry){
  const {position,uv}=g.attributes
@@ -81,57 +81,3 @@ export function suspension(g:T.BufferGeometry){
  }
  return {uniforms,rest,lift,advance,breathe,setFabric(x:number){response=x}}
 }
-
-export const swingShader=`
-#if defined(HB_FLIGHT) || defined(HB_FRINGE)
- uniform vec3 grip,axisOfFall;
- uniform float stationScale,threadAngle,looseAngle;
- uniform vec2 breath;
- uniform vec2 swings[${count}];
- vec3 turn(vec3 d,float c,float s){
-  return d*c+cross(axisOfFall,d)*s+axisOfFall*dot(axisOfFall,d)*(1.-c);
- }
- vec3 suspensionOffset(vec3 p,inout vec3 n){
-  float along=dot(p-grip,axisOfFall);
-  vec3 r=p-grip-along*axisOfFall;
-  float column=clamp(along*stationScale,0.,${count-1}.);
-  int i=min(int(column),${count-2});
-  float f=column-float(i);
-  vec2 a=swings[i],b=swings[i+1];
-  vec2 left=.5*(b-swings[max(i-1,0)]),right=.5*(swings[min(i+2,${count-1})]-a);
-  // Cubic interpolation keeps normals continuous between stations.
-  vec2 A=2.*(a-b)+left+right,B=3.*(b-a)-2.*left-right;
-  vec2 angles=a+f*(left+f*(B+f*A));
-  vec2 slope=stationScale*(left+f*(2.*B+f*3.*A));
-  if(column==0.||column==${count-1}.)slope=vec2(0.);
-  // Analytic derivative keeps the normal field in phase with the folds.
-  vec2 phase=along*1.39+vec2(0.,-.44);
-  vec2 wave=breath.x*cos(phase)-breath.y*sin(phase);
-  angles+=wave*vec2(.52,1.);
-  slope-=1.39*(breath.x*sin(phase)+breath.y*cos(phase))*vec2(.52,1.);
-  // A much smaller travelling ripple with different phase at the hem.
-  // Both the surface and the binding use the same displacement gradient.
-  vec2 ripple=along*7.1+vec2(.7,-1.2);
-  vec2 amplitude=vec2(.10,.23);
-  angles+=amplitude*(breath.y*cos(ripple)-breath.x*sin(ripple));
-  slope-=7.1*amplitude*(breath.y*sin(ripple)+breath.x*cos(ripple));
-  float t=clamp(length(r)/1.55,0.,1.);
-  float angle=mix(angles.x,angles.y,t*t*(3.-2.*t));
-  vec3 grad=axisOfFall*mix(slope.x,slope.y,t*t*(3.-2.*t))+
-            r*(angles.y-angles.x)*(6./(1.55*1.55))*(1.-t);
-  float c=cos(angle),s=sin(angle);
-  // Inverse transpose of the varying rotation. The pinned axis is invariant.
-  n=normalize(turn(n-grad*dot(n,cross(axisOfFall,r)),c,s));
-  vec3 movement=turn(r,c,s)-r;
-  #ifdef HB_FRINGE
-   // Vary the two pendulum modes by bundle, keeping the three roots fixed.
-   float group=cos(uv.y*57.);
-   float lag=mix(threadAngle,looseAngle,.51+.43*group)+wave.y*1.7;
-   float side=.28*lag+.22*(looseAngle-threadAngle)*group+breath.x*(1.+group);
-   vec3 tip=vec3(sin(side),1.-cos(lag)*cos(side),-sin(lag));
-   movement+=turn(tip,c,s)*(.083*uv.x*uv.x);
-  #endif
-  return movement;
- }
-#endif
-`

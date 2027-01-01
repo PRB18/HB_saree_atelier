@@ -40,7 +40,7 @@ test('Older consultations retain garment fields only',()=>{
 })
 test('Summary reflects selected colours, motif and finishing',()=>{
  const d=empty().design
- assert.deepEqual(selected(d),['Banarasi','Peacock teal','Buti','Classic border','Gold zari','Medallion pallu','Raw silk blouse'])
+ assert.deepEqual(selected(d),['Banarasi','Peacock teal','Buti','Classic border','Antique gold zari','Medallion pallu','Raw silk blouse'])
  assert.equal(selected({...d,blouse:2}).at(-1),'Velvet blouse')
  assert.equal(colourName('#eebbaa'),'#EEBBAA')
  assert.deepEqual(selected({...d,fabric:2,motif:2,border:0,zari:1}),['Chanderi','Peacock teal','Lotus','Fine border','Silver zari','Medallion pallu','Raw silk blouse'])
